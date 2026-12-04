@@ -1,7 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { CustomTemplate, LayerElementConfig } from "@/lib/types/template";
+import {
+  CustomTemplate,
+  LayerElementConfig,
+  TimestampLayerConfig,
+} from "@/lib/types/template";
+import {
+  TIMESTAMP_FORMAT_PRESETS,
+  TimestampFormatPreset,
+  formatPublicationTimestamp,
+} from "@/lib/rendering/timestamp-formatter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -27,6 +36,7 @@ import {
   Move,
   Layers3,
   X,
+  Clock,
 } from "lucide-react";
 import {
   saveCustomTemplate,
@@ -59,11 +69,26 @@ const DEFAULT_TEMPLATES: CustomTemplate[] = [
     vertical_align: "top",
     layout_config: {
       message_box: { x: 100, y: 280, width: 880, height: 750, visible: true, locked: false },
-      recipient_box: { x: 100, y: 200, width: 880, height: 50, visible: true, locked: false },
+      recipient_box: { x: 100, y: 200, width: 480, height: 50, visible: true, locked: false },
+      timestamp_box: {
+        x: 600,
+        y: 90,
+        width: 380,
+        height: 40,
+        visible: true,
+        locked: false,
+        format: "DD MMM YYYY · HH:mm WIB",
+        font_size: 22,
+        font_weight: "500",
+        text_color: "#525252",
+        opacity: 0.75,
+        align: "right",
+      },
       code_box: { x: 100, y: 1200, width: 880, height: 40, visible: true, locked: false },
       show_recipient: true,
       show_code: true,
       show_slide_number: true,
+      show_timestamp: true,
     },
     is_active: true,
     version: 1,
@@ -87,11 +112,26 @@ const DEFAULT_TEMPLATES: CustomTemplate[] = [
     layout_config: {
       media_box: { x: 100, y: 200, width: 880, height: 520, visible: true, locked: false, fitMode: "cover" },
       message_box: { x: 100, y: 760, width: 880, height: 420, visible: true, locked: false },
-      recipient_box: { x: 100, y: 140, width: 880, height: 40, visible: true, locked: false },
+      recipient_box: { x: 100, y: 140, width: 480, height: 40, visible: true, locked: false },
+      timestamp_box: {
+        x: 600,
+        y: 90,
+        width: 380,
+        height: 40,
+        visible: true,
+        locked: false,
+        format: "DD MMM YYYY · HH:mm WIB",
+        font_size: 22,
+        font_weight: "500",
+        text_color: "#525252",
+        opacity: 0.75,
+        align: "right",
+      },
       code_box: { x: 100, y: 1220, width: 880, height: 40, visible: true, locked: false },
       show_recipient: true,
       show_code: true,
       show_slide_number: true,
+      show_timestamp: true,
     },
     is_active: true,
     version: 1,
@@ -115,17 +155,38 @@ const DEFAULT_TEMPLATES: CustomTemplate[] = [
     layout_config: {
       story_feed_box: { x: 108, y: 400, width: 864, height: 1080, visible: true, locked: false, fitMode: "contain" },
       message_box: { x: 100, y: 1520, width: 880, height: 240, visible: false, locked: false },
+      timestamp_box: {
+        x: 600,
+        y: 120,
+        width: 380,
+        height: 44,
+        visible: true,
+        locked: false,
+        format: "DD MMM YYYY · HH:mm WIB",
+        font_size: 24,
+        font_weight: "500",
+        text_color: "#525252",
+        opacity: 0.75,
+        align: "right",
+      },
       code_box: { x: 100, y: 1800, width: 880, height: 40, visible: true, locked: false },
       show_recipient: false,
       show_code: true,
       show_slide_number: false,
+      show_timestamp: true,
     },
     is_active: true,
     version: 1,
   },
 ];
 
-type LayerKey = "message_box" | "media_box" | "recipient_box" | "code_box" | "story_feed_box";
+type LayerKey =
+  | "message_box"
+  | "media_box"
+  | "recipient_box"
+  | "timestamp_box"
+  | "code_box"
+  | "story_feed_box";
 
 export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) {
   const [templates, setTemplates] = React.useState<CustomTemplate[]>(
@@ -164,6 +225,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
   const [sampleSlideOrder, setSampleSlideOrder] = React.useState<1 | 2>(1);
   const [sampleSlideCount, setSampleSlideCount] = React.useState<1 | 2>(1);
   const [samplePhotoUrl, setSamplePhotoUrl] = React.useState<string>("");
+  const [sampleTimestamp, setSampleTimestamp] = React.useState<string>("2026-12-05T05:00:00.000Z");
 
   // Production Authoritative Render Preview State
   const [isRendering, setIsRendering] = React.useState<boolean>(false);
@@ -249,12 +311,24 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
   ) => {
     const next = templates.map((t) => {
       if (t.id !== selectedId) return t;
-      const currentBox = (t.layout_config[layerKey] as LayerElementConfig) || {
-        x: 100,
-        y: 100,
-        width: 400,
-        height: 200,
-      };
+      const defaultFallback: LayerElementConfig =
+        layerKey === "timestamp_box"
+          ? ({
+              x: 600,
+              y: 90,
+              width: 380,
+              height: 40,
+              visible: true,
+              locked: false,
+              format: "DD MMM YYYY · HH:mm WIB",
+              font_size: 22,
+              font_weight: "500",
+              text_color: "#525252",
+              opacity: 0.75,
+              align: "right",
+            } as TimestampLayerConfig)
+          : { x: 100, y: 100, width: 400, height: 100, visible: true, locked: false };
+      const currentBox = (t.layout_config[layerKey] as LayerElementConfig) || defaultFallback;
       return {
         ...t,
         layout_config: {
@@ -337,6 +411,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
         slideOrder: sampleSlideCount > 1 ? sampleSlideOrder : undefined,
         renderStory: currentTemplate.category === "story",
         sampleMediaUrl: samplePhotoUrl || undefined,
+        sampleTimestamp,
       });
 
       if (!res.success) {
@@ -362,6 +437,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
     sampleSlideCount,
     sampleSlideOrder,
     samplePhotoUrl,
+    sampleTimestamp,
   ]);
 
   const prevActiveTabRef = React.useRef(activeTab);
@@ -663,6 +739,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
     { key: "message_box", label: "Message Text Box", icon: <Type className="w-3.5 h-3.5" /> },
     { key: "media_box", label: "Media / Photo Area", icon: <ImageIcon className="w-3.5 h-3.5" /> },
     { key: "recipient_box", label: "Recipient Header", icon: <Layers className="w-3.5 h-3.5" /> },
+    { key: "timestamp_box", label: "Publication Timestamp", icon: <Clock className="w-3.5 h-3.5" /> },
     { key: "code_box", label: "Code & Slide Number", icon: <Layers className="w-3.5 h-3.5" /> },
     ...(currentTemplate.category === "story"
       ? [
@@ -993,6 +1070,147 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                     </select>
                   </div>
                 )}
+
+                {/* Publication Timestamp Controls */}
+                {selectedLayer === "timestamp_box" && (() => {
+                  const tsBox = (currentTemplate.layout_config.timestamp_box || {}) as TimestampLayerConfig;
+                  const updateTs = (updates: Partial<TimestampLayerConfig>) => {
+                    updateLayerBox("timestamp_box", updates as Partial<LayerElementConfig>);
+                  };
+                  return (
+                    <div className="pt-2 border-t border-[#E5E7EB] space-y-2.5">
+                      <span className="text-[11px] font-semibold text-[#171717] block">
+                        Publication Timestamp Styling
+                      </span>
+
+                      <div>
+                        <label className="text-[10px] text-[#737373] block mb-0.5">Format Preset</label>
+                        <select
+                          value={tsBox.format || "DD MMM YYYY · HH:mm WIB"}
+                          onChange={(e) =>
+                            updateTs({ format: e.target.value as TimestampFormatPreset })
+                          }
+                          className="w-full h-7 px-2 bg-[#FAFAFA] border border-[#E5E7EB] rounded text-xs"
+                        >
+                          {TIMESTAMP_FORMAT_PRESETS.map((p) => (
+                            <option key={p.value} value={p.value}>
+                              {p.example}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <div>
+                          <label className="text-[10px] text-[#737373] block mb-0.5">Size (px)</label>
+                          <Input
+                            type="number"
+                            value={tsBox.font_size || 22}
+                            onChange={(e) =>
+                              updateTs({ font_size: parseInt(e.target.value, 10) || 22 })
+                            }
+                            className="h-7 text-xs font-mono px-1.5"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] text-[#737373] block mb-0.5">Weight</label>
+                          <select
+                            value={tsBox.font_weight || "500"}
+                            onChange={(e) => updateTs({ font_weight: e.target.value })}
+                            className="w-full h-7 px-1 bg-[#FAFAFA] border border-[#E5E7EB] rounded text-xs"
+                          >
+                            <option value="400">Regular</option>
+                            <option value="500">Medium</option>
+                            <option value="600">SemiBold</option>
+                            <option value="700">Bold</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="text-[10px] text-[#737373] block mb-0.5">Opacity</label>
+                          <Input
+                            type="number"
+                            step="0.05"
+                            min="0.1"
+                            max="1"
+                            value={tsBox.opacity ?? 0.75}
+                            onChange={(e) =>
+                              updateTs({
+                                opacity: Math.min(1, Math.max(0.1, parseFloat(e.target.value) || 0.75)),
+                              })
+                            }
+                            className="h-7 text-xs font-mono px-1.5"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <div>
+                          <label className="text-[10px] text-[#737373] block mb-0.5">Text Color</label>
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="color"
+                              value={tsBox.text_color || "#525252"}
+                              onChange={(e) => updateTs({ text_color: e.target.value })}
+                              className="w-7 h-7 rounded border border-[#E5E7EB] cursor-pointer"
+                            />
+                            <Input
+                              value={tsBox.text_color || "#525252"}
+                              onChange={(e) => updateTs({ text_color: e.target.value })}
+                              className="h-7 text-[11px] font-mono px-1.5"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="text-[10px] text-[#737373] block mb-0.5">Alignment</label>
+                          <div className="grid grid-cols-3 gap-1">
+                            {(["left", "center", "right"] as const).map((alignOpt) => (
+                              <button
+                                key={alignOpt}
+                                type="button"
+                                onClick={() => updateTs({ align: alignOpt })}
+                                className={`h-7 text-[10px] rounded border capitalize cursor-pointer ${
+                                  (tsBox.align || "right") === alignOpt
+                                    ? "bg-[#2563EB] text-white border-[#2563EB]"
+                                    : "bg-[#FAFAFA] text-[#4B5563] border-[#E5E7EB]"
+                                }`}
+                              >
+                                {alignOpt}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="text-[10px] text-[#737373] block mb-0.5">
+                          Font Family (Timestamp)
+                        </label>
+                        <Input
+                          value={tsBox.font_family || currentTemplate.font_family}
+                          onChange={(e) => updateTs({ font_family: e.target.value })}
+                          placeholder="Default: inherits template font"
+                          className="h-7 text-xs px-2"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[10px] text-[#737373] block mb-0.5">
+                          Preview Sample Timestamp (Editor Only)
+                        </label>
+                        <select
+                          value={sampleTimestamp}
+                          onChange={(e) => setSampleTimestamp(e.target.value)}
+                          className="w-full h-7 px-2 bg-[#FAFAFA] border border-[#E5E7EB] rounded text-xs"
+                        >
+                          <option value="2026-12-05T05:00:00.000Z">05 Des 2026 · 12:00 WIB</option>
+                          <option value="2026-12-05T08:00:00.000Z">05 Des 2026 · 15:00 WIB</option>
+                          <option value="2026-12-05T12:00:00.000Z">05 Des 2026 · 19:00 WIB</option>
+                        </select>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>
@@ -1587,6 +1805,75 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                       </span>
                     </div>
                   )}
+
+                {/* 6. Publication Timestamp Layer */}
+                {currentTemplate.layout_config.timestamp_box &&
+                  currentTemplate.layout_config.timestamp_box.visible !== false && (() => {
+                    const tsBox = currentTemplate.layout_config.timestamp_box!;
+                    const tsAlign = tsBox.align || "right";
+                    const tsText = formatPublicationTimestamp(
+                      sampleTimestamp,
+                      tsBox.format || "DD MMM YYYY · HH:mm WIB"
+                    );
+                    return (
+                      <div
+                        onMouseDown={(e) => handleMouseDownOnLayer(e, "timestamp_box")}
+                        style={{
+                          left: tsBox.x * zoomLevel,
+                          top: tsBox.y * zoomLevel,
+                          width: tsBox.width * zoomLevel,
+                          height: tsBox.height * zoomLevel,
+                          justifyContent:
+                            tsAlign === "right"
+                              ? "flex-end"
+                              : tsAlign === "center"
+                              ? "center"
+                              : "flex-start",
+                        }}
+                        className={`absolute cursor-move border ${
+                          selectedLayer === "timestamp_box" && showGuides
+                            ? "border-[#2563EB] ring-2 ring-[#2563EB]/20 bg-[#EFF6FF]/60 z-20"
+                            : showGuides
+                            ? "border-dashed border-[#2563EB]/40 bg-[#EFF6FF]/20 z-10"
+                            : "border-transparent"
+                        } px-1 flex items-center`}
+                      >
+                        <span
+                          style={{
+                            color: tsBox.text_color || currentTemplate.text_color,
+                            opacity: tsBox.opacity ?? 0.75,
+                            fontSize: Math.max(7, (tsBox.font_size || 22) * zoomLevel),
+                            fontWeight: tsBox.font_weight || "500",
+                            fontFamily: tsBox.font_family || currentTemplate.font_family,
+                          }}
+                          className="truncate whitespace-nowrap"
+                        >
+                          {tsText}
+                        </span>
+
+                        {selectedLayer === "timestamp_box" && showGuides && (
+                          <>
+                            <div
+                              onMouseDown={(e) => handleMouseDownResize(e, "nw", "timestamp_box")}
+                              className="absolute -top-1.5 -left-1.5 w-3 h-3 bg-white border-2 border-[#2563EB] rounded-full cursor-nwse-resize"
+                            />
+                            <div
+                              onMouseDown={(e) => handleMouseDownResize(e, "ne", "timestamp_box")}
+                              className="absolute -top-1.5 -right-1.5 w-3 h-3 bg-white border-2 border-[#2563EB] rounded-full cursor-nesw-resize"
+                            />
+                            <div
+                              onMouseDown={(e) => handleMouseDownResize(e, "se", "timestamp_box")}
+                              className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-white border-2 border-[#2563EB] rounded-full cursor-nwse-resize"
+                            />
+                            <div
+                              onMouseDown={(e) => handleMouseDownResize(e, "sw", "timestamp_box")}
+                              className="absolute -bottom-1.5 -left-1.5 w-3 h-3 bg-white border-2 border-[#2563EB] rounded-full cursor-nesw-resize"
+                            />
+                          </>
+                        )}
+                      </div>
+                    );
+                  })()}
               </div>
             ) : (
               /* Authoritative Final Production Render Preview */

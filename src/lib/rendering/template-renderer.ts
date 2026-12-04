@@ -3,6 +3,7 @@ import { CustomTemplate, BoundingBox, LayerElementConfig } from "@/lib/types/tem
 import { loadParsedFont, measureTextWidth } from "./font-manager";
 import { Font } from "opentype.js";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { formatPublicationTimestamp } from "./timestamp-formatter";
 
 /**
  * Escapes special XML characters to prevent SVG injection.
@@ -137,6 +138,67 @@ export function layoutTextWithGlyphMeasurement(
   };
 }
 
+async function buildTimestampSvgFragment(
+  template: CustomTemplate,
+  primaryFontFamily: string,
+  publicationTimestamp?: Date | string | null
+): Promise<{ fontFaceCss: string; textSvg: string }> {
+  const tsBox = template.layout_config.timestamp_box;
+  const shouldShowTs =
+    template.layout_config.show_timestamp !== false &&
+    tsBox &&
+    tsBox.visible !== false &&
+    Boolean(publicationTimestamp);
+
+  if (!shouldShowTs || !tsBox || !publicationTimestamp) {
+    return { fontFaceCss: "", textSvg: "" };
+  }
+
+  const formatted = formatPublicationTimestamp(
+    publicationTimestamp,
+    tsBox.format || "DD MMM YYYY · HH:mm WIB"
+  );
+
+  let tsFontFamily = tsBox.font_family || primaryFontFamily;
+  let fontFaceCss = "";
+
+  if (tsBox.font_file_path && tsBox.font_file_path !== template.font_file_path) {
+    const loaded = await loadParsedFont(tsBox.font_file_path);
+    tsFontFamily = loaded.fontFamily;
+    const tsFontBase64 = loaded.fontBuffer.toString("base64");
+    fontFaceCss = `
+      @font-face {
+        font-family: '${escapeXml(tsFontFamily)}';
+        src: url('data:font/truetype;charset=utf-8;base64,${tsFontBase64}') format('truetype');
+        font-weight: ${tsBox.font_weight || "500"};
+        font-style: normal;
+      }`;
+  }
+
+  const align = tsBox.align || "right";
+  const textAnchor = align === "right" ? "end" : align === "center" ? "middle" : "start";
+  const anchorX =
+    align === "right"
+      ? tsBox.x + tsBox.width
+      : align === "center"
+      ? tsBox.x + tsBox.width / 2
+      : tsBox.x;
+
+  const fontSize = tsBox.font_size || Math.min(24, Math.max(14, Math.round(tsBox.height * 0.6)));
+  const fontWeight = tsBox.font_weight || "500";
+  const textColor = tsBox.text_color || template.text_color || "#525252";
+  const opacity = tsBox.opacity ?? 0.75;
+  const baselineY = tsBox.y + Math.min(fontSize, Math.round(tsBox.height * 0.8));
+
+  const textSvg = `<text x="${anchorX}" y="${baselineY}" text-anchor="${textAnchor}" font-family="'${escapeXml(
+    tsFontFamily
+  )}', sans-serif" font-size="${fontSize}px" font-weight="${escapeXml(
+    fontWeight
+  )}" fill="${escapeXml(textColor)}" opacity="${opacity}">${escapeXml(formatted)}</text>`;
+
+  return { fontFaceCss, textSvg };
+}
+
 /**
  * Generates an SVG string representation of dynamic confession text over a template
  * with embedded base64 font for 100% deterministic font rendering.
@@ -146,7 +208,8 @@ export async function generateTextOverlaySvg(
   recipient: string | null | undefined,
   publicCode: string | null | undefined,
   slideOrder: number | null | undefined,
-  template: CustomTemplate
+  template: CustomTemplate,
+  publicationTimestamp?: Date | string | null
 ): Promise<{ svg: string; fits: boolean; overflowReason?: string }> {
   const { width, height } = template.dimensions;
   const { message_box, recipient_box, code_box, show_recipient, show_code, show_slide_number } =
@@ -205,6 +268,8 @@ export async function generateTextOverlaySvg(
       )}" opacity="0.55">REF: ${escapeXml(publicCode)}${slidePart}</text>`
     : "";
 
+  const tsFragment = await buildTimestampSvgFragment(template, fontFamily, publicationTimestamp);
+
   const svg = `
 <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
   <defs>
@@ -214,7 +279,7 @@ export async function generateTextOverlaySvg(
         src: url('data:font/truetype;charset=utf-8;base64,${fontBase64}') format('truetype');
         font-weight: ${template.font_weight || "normal"};
         font-style: normal;
-      }
+      }${tsFragment.fontFaceCss}
       .message-text {
         font-family: '${escapeXml(fontFamily)}', sans-serif;
         font-size: ${textLayout.fontSize}px;
@@ -230,6 +295,7 @@ export async function generateTextOverlaySvg(
     ${tspans}
   </text>
   ${codeSvg}
+  ${tsFragment.textSvg}
 </svg>
   `.trim();
 
@@ -249,6 +315,7 @@ export interface RenderSlideOptions {
   backgroundBuffer?: Buffer;
   overlayBuffer?: Buffer;
   photoBuffer?: Buffer;
+  publicationTimestamp?: Date | string | null;
 }
 
 /**
@@ -340,8 +407,15 @@ export async function renderFeedSlideJpeg(options: RenderSlideOptions): Promise<
     });
   }
 
-  // 4. Dynamic Text SVG
-  const textRes = await generateTextOverlaySvg(message, recipient, publicCode, slideOrder, template);
+  // 4. Dynamic Text SVG (including optional Publication Timestamp)
+  const textRes = await generateTextOverlaySvg(
+    message,
+    recipient,
+    publicCode,
+    slideOrder,
+    template,
+    options.publicationTimestamp
+  );
   composites.push({
     input: Buffer.from(textRes.svg),
     top: 0,
@@ -368,7 +442,8 @@ export async function renderCompanionStoryJpeg(
   feedSlideBuffer: Buffer,
   storyTemplate?: CustomTemplate,
   backgroundBuffer?: Buffer,
-  overlayBuffer?: Buffer
+  overlayBuffer?: Buffer,
+  publicationTimestamp?: Date | string | null
 ): Promise<Buffer> {
   const width = storyTemplate?.dimensions.width || 1080;
   const height = storyTemplate?.dimensions.height || 1920;
@@ -430,6 +505,33 @@ export async function renderCompanionStoryJpeg(
       left: 0,
       top: 0,
     });
+  }
+
+  // Optional Story Publication Timestamp Layer
+  if (storyTemplate && publicationTimestamp) {
+    const { fontBuffer, fontFamily } = await loadParsedFont(storyTemplate.font_file_path);
+    const tsFrag = await buildTimestampSvgFragment(storyTemplate, fontFamily, publicationTimestamp);
+    if (tsFrag.textSvg) {
+      const fontBase64 = fontBuffer.toString("base64");
+      const storyTsSvg = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <style>
+            @font-face {
+              font-family: '${escapeXml(fontFamily)}';
+              src: url('data:font/truetype;charset=utf-8;base64,${fontBase64}') format('truetype');
+              font-weight: ${storyTemplate.font_weight || "normal"};
+              font-style: normal;
+            }${tsFrag.fontFaceCss}
+          </style>
+        </defs>
+        ${tsFrag.textSvg}
+      </svg>`;
+      composites.push({
+        input: Buffer.from(storyTsSvg),
+        left: 0,
+        top: 0,
+      });
+    }
   }
 
   return await canvas

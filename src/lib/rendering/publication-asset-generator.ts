@@ -32,9 +32,23 @@ export async function generateAndPersistPublicationAssets(params: {
   submissionId: string;
   templateId?: string;
   batchId?: string;
+  publicationTimestamp?: Date | string;
 }): Promise<GeneratePublicationAssetsResult> {
   const adminClient = createAdminSupabaseClient();
   const { submissionId, templateId, batchId } = params;
+
+  // Resolve intended publication timestamp (batch scheduled_time, explicit override, or immediate initiation time)
+  let resolvedTimestamp: Date | string = params.publicationTimestamp || new Date();
+  if (!params.publicationTimestamp && batchId) {
+    const { data: batchRow } = await adminClient
+      .from("publication_batches")
+      .select("scheduled_time")
+      .eq("id", batchId)
+      .maybeSingle();
+    if (batchRow?.scheduled_time) {
+      resolvedTimestamp = batchRow.scheduled_time;
+    }
+  }
 
   // 1. Fetch submission with slides and media assets
   const { data: sub, error: subErr } = await adminClient
@@ -125,6 +139,7 @@ export async function generateAndPersistPublicationAssets(params: {
           : undefined,
       template: chosenTemplate,
       photoBuffer,
+      publicationTimestamp: resolvedTimestamp,
     });
 
     if (!renderRes.fits) {
@@ -169,7 +184,13 @@ export async function generateAndPersistPublicationAssets(params: {
   // 5. Render Companion Story from Slide 1
   let storyAssetPath: string | undefined;
   if (feedBuffers.length > 0) {
-    const storyBuffer = await renderCompanionStoryJpeg(feedBuffers[0], storyTemplate);
+    const storyBuffer = await renderCompanionStoryJpeg(
+      feedBuffers[0],
+      storyTemplate,
+      undefined,
+      undefined,
+      resolvedTimestamp
+    );
     const sPath = `stories/${sub.public_code}_story_${Date.now()}.jpg`;
 
     const { error: sUploadErr } = await adminClient.storage
@@ -247,7 +268,21 @@ function getDefaultTemplate(category: "text_feed" | "photo_feed" | "story"): Cus
       layout_config: {
         media_box: { x: 100, y: 200, width: 880, height: 520, visible: true, locked: false, fitMode: "cover" },
         message_box: { x: 100, y: 760, width: 880, height: 420, visible: true, locked: false },
-        recipient_box: { x: 100, y: 140, width: 880, height: 40, visible: true, locked: false },
+        recipient_box: { x: 100, y: 140, width: 480, height: 40, visible: true, locked: false },
+        timestamp_box: {
+          x: 600,
+          y: 90,
+          width: 380,
+          height: 40,
+          visible: true,
+          locked: false,
+          format: "DD MMM YYYY · HH:mm WIB",
+          font_size: 22,
+          font_weight: "500",
+          text_color: "#525252",
+          opacity: 0.75,
+          align: "right",
+        },
         code_box: { x: 100, y: 1220, width: 880, height: 40, visible: true, locked: false },
       },
       is_active: true,
@@ -273,6 +308,20 @@ function getDefaultTemplate(category: "text_feed" | "photo_feed" | "story"): Cus
       layout_config: {
         story_feed_box: { x: 108, y: 400, width: 864, height: 1080, visible: true, locked: false, fitMode: "contain" },
         message_box: { x: 100, y: 1520, width: 880, height: 240, visible: false, locked: false },
+        timestamp_box: {
+          x: 600,
+          y: 120,
+          width: 380,
+          height: 44,
+          visible: true,
+          locked: false,
+          format: "DD MMM YYYY · HH:mm WIB",
+          font_size: 24,
+          font_weight: "500",
+          text_color: "#525252",
+          opacity: 0.75,
+          align: "right",
+        },
         code_box: { x: 100, y: 1800, width: 880, height: 40, visible: true, locked: false },
       },
       is_active: true,
@@ -296,7 +345,21 @@ function getDefaultTemplate(category: "text_feed" | "photo_feed" | "story"): Cus
     vertical_align: "top",
     layout_config: {
       message_box: { x: 100, y: 280, width: 880, height: 750, visible: true, locked: false },
-      recipient_box: { x: 100, y: 200, width: 880, height: 50, visible: true, locked: false },
+      recipient_box: { x: 100, y: 200, width: 480, height: 50, visible: true, locked: false },
+      timestamp_box: {
+        x: 600,
+        y: 90,
+        width: 380,
+        height: 40,
+        visible: true,
+        locked: false,
+        format: "DD MMM YYYY · HH:mm WIB",
+        font_size: 22,
+        font_weight: "500",
+        text_color: "#525252",
+        opacity: 0.75,
+        align: "right",
+      },
       code_box: { x: 100, y: 1200, width: 880, height: 40, visible: true, locked: false },
     },
     is_active: true,

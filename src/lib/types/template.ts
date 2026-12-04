@@ -28,6 +28,8 @@ export interface BoundingBox {
   height: number;
 }
 
+import type { TimestampFormatPreset } from "@/lib/rendering/timestamp-formatter";
+
 export interface LayerElementConfig {
   x: number;
   y: number;
@@ -38,16 +40,29 @@ export interface LayerElementConfig {
   fitMode?: "cover" | "contain";
 }
 
+export interface TimestampLayerConfig extends LayerElementConfig {
+  format?: TimestampFormatPreset;
+  font_family?: string;
+  font_file_path?: string | null;
+  font_size?: number;
+  font_weight?: string;
+  text_color?: string;
+  opacity?: number;
+  align?: "left" | "center" | "right";
+}
+
 export interface TemplateLayoutConfig {
   message_box: LayerElementConfig;
   media_box?: LayerElementConfig;
   recipient_box?: LayerElementConfig;
   code_box?: LayerElementConfig;
+  timestamp_box?: TimestampLayerConfig;
   story_feed_box?: LayerElementConfig;
   show_recipient?: boolean;
   show_code?: boolean;
   show_slide_number?: boolean;
-  layer_order?: string[]; // e.g. ['background', 'media', 'overlay', 'text', 'recipient', 'code']
+  show_timestamp?: boolean;
+  layer_order?: string[]; // e.g. ['background', 'media', 'overlay', 'text', 'recipient', 'code', 'timestamp']
 }
 
 export interface CustomTemplate {

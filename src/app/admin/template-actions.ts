@@ -268,6 +268,7 @@ export interface RenderPreviewRequest {
   slideOrder?: 1 | 2;
   renderStory?: boolean;
   sampleMediaUrl?: string;
+  sampleTimestamp?: string;
 }
 
 export interface RenderPreviewResponse {
@@ -304,6 +305,8 @@ export async function renderUnifiedPreview(
       }
     }
 
+    const resolvedPreviewTimestamp = params.sampleTimestamp || new Date().toISOString();
+
     const feedResult = await renderFeedSlideJpeg({
       message,
       recipient: template.layout_config.show_recipient !== false ? recipient : undefined,
@@ -311,11 +314,18 @@ export async function renderUnifiedPreview(
       slideOrder: template.layout_config.show_slide_number !== false ? slideOrder : undefined,
       template,
       photoBuffer,
+      publicationTimestamp: resolvedPreviewTimestamp,
     });
 
     let storyJpegBase64: string | undefined;
     if (renderStory || template.category === "story") {
-      const storyBuf = await renderCompanionStoryJpeg(feedResult.buffer, template);
+      const storyBuf = await renderCompanionStoryJpeg(
+        feedResult.buffer,
+        template,
+        undefined,
+        undefined,
+        resolvedPreviewTimestamp
+      );
       storyJpegBase64 = `data:image/jpeg;base64,${storyBuf.toString("base64")}`;
     }
 
