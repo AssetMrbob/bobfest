@@ -189,7 +189,13 @@ export async function generateAndPersistPublicationAssets(params: {
       storyTemplate,
       undefined,
       undefined,
-      resolvedTimestamp
+      resolvedTimestamp,
+      {
+        message: slides[0]?.message,
+        recipient: sub.recipient,
+        publicCode: sub.public_code,
+        slideOrder: slides.length > 1 ? 1 : undefined,
+      }
     );
     const sPath = `stories/${sub.public_code}_story_${Date.now()}.jpg`;
 
@@ -308,12 +314,13 @@ function getDefaultTemplate(category: "text_feed" | "photo_feed" | "story"): Cus
       layout_config: {
         story_feed_box: { x: 108, y: 400, width: 864, height: 1080, visible: true, locked: false, fitMode: "contain" },
         message_box: { x: 100, y: 1520, width: 880, height: 240, visible: false, locked: false },
+        recipient_box: { x: 100, y: 140, width: 480, height: 40, visible: false, locked: false },
         timestamp_box: {
           x: 600,
           y: 120,
           width: 380,
           height: 44,
-          visible: true,
+          visible: false,
           locked: false,
           format: "DD MMM YYYY · HH:mm WIB",
           font_size: 24,
@@ -322,7 +329,11 @@ function getDefaultTemplate(category: "text_feed" | "photo_feed" | "story"): Cus
           opacity: 0.75,
           align: "right",
         },
-        code_box: { x: 100, y: 1800, width: 880, height: 40, visible: true, locked: false },
+        code_box: { x: 100, y: 1800, width: 880, height: 40, visible: false, locked: false },
+        show_recipient: false,
+        show_code: false,
+        show_slide_number: false,
+        show_timestamp: false,
       },
       is_active: true,
       version: 1,

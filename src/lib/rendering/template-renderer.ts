@@ -218,32 +218,43 @@ export async function generateTextOverlaySvg(
   const { font, fontBuffer, fontFamily } = await loadParsedFont(template.font_file_path);
   const fontBase64 = fontBuffer.toString("base64");
 
-  const textLayout = layoutTextWithGlyphMeasurement(
-    font,
-    message,
-    message_box,
-    template.font_size_min,
-    template.font_size_max,
-    template.line_height,
-    template.letter_spacing
-  );
+  const isMessageVisible = message_box && message_box.visible !== false && Boolean(message && message.trim().length > 0);
+  let textLayout: TextLayoutResult = {
+    lines: [],
+    fontSize: template.font_size_max,
+    lineHeight: Math.round(template.font_size_max * template.line_height),
+    totalHeight: 0,
+    fits: true,
+  };
+  let tspans = "";
 
-  // Vertical alignment within message_box
-  let startY = message_box.y;
-  if (template.vertical_align === "middle") {
-    startY += Math.max(0, (message_box.height - textLayout.totalHeight) / 2);
-  } else if (template.vertical_align === "bottom") {
-    startY += Math.max(0, message_box.height - textLayout.totalHeight);
+  if (isMessageVisible) {
+    textLayout = layoutTextWithGlyphMeasurement(
+      font,
+      message,
+      message_box,
+      template.font_size_min,
+      template.font_size_max,
+      template.line_height,
+      template.letter_spacing
+    );
+
+    // Vertical alignment within message_box
+    let startY = message_box.y;
+    if (template.vertical_align === "middle") {
+      startY += Math.max(0, (message_box.height - textLayout.totalHeight) / 2);
+    } else if (template.vertical_align === "bottom") {
+      startY += Math.max(0, message_box.height - textLayout.totalHeight);
+    }
+
+    // Generate SVG lines
+    tspans = textLayout.lines
+      .map((line, idx) => {
+        const y = startY + (idx + 1) * textLayout.lineHeight;
+        return `<tspan x="${message_box.x}" y="${y}">${escapeXml(line)}</tspan>`;
+      })
+      .join("\n");
   }
-
-  // Generate SVG lines
-  const tspans = textLayout.lines
-    .map((line, idx) => {
-      // baseline offset roughly 80% of lineHeight
-      const y = startY + (idx + 1) * textLayout.lineHeight;
-      return `<tspan x="${message_box.x}" y="${y}">${escapeXml(line)}</tspan>`;
-    })
-    .join("\n");
 
   const shouldShowRecipient =
     show_recipient !== false && recipient && recipient_box && recipient_box.visible !== false;
@@ -443,7 +454,13 @@ export async function renderCompanionStoryJpeg(
   storyTemplate?: CustomTemplate,
   backgroundBuffer?: Buffer,
   overlayBuffer?: Buffer,
-  publicationTimestamp?: Date | string | null
+  publicationTimestamp?: Date | string | null,
+  storyTextOptions?: {
+    message?: string | null;
+    recipient?: string | null;
+    publicCode?: string | null;
+    slideOrder?: number | null;
+  }
 ): Promise<Buffer> {
   const width = storyTemplate?.dimensions.width || 1080;
   const height = storyTemplate?.dimensions.height || 1920;
@@ -479,7 +496,11 @@ export async function renderCompanionStoryJpeg(
 
   const fitMode = feedBox.fitMode || "contain";
   const scaledSlide = await sharp(feedSlideBuffer)
-    .resize(feedBox.width, feedBox.height, { fit: fitMode, position: "centre" })
+    .resize(feedBox.width, feedBox.height, {
+      fit: fitMode,
+      position: "centre",
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    })
     .toBuffer();
 
   composites.push({
@@ -507,27 +528,28 @@ export async function renderCompanionStoryJpeg(
     });
   }
 
-  // Optional Story Publication Timestamp Layer
-  if (storyTemplate && publicationTimestamp) {
-    const { fontBuffer, fontFamily } = await loadParsedFont(storyTemplate.font_file_path);
-    const tsFrag = await buildTimestampSvgFragment(storyTemplate, fontFamily, publicationTimestamp);
-    if (tsFrag.textSvg) {
-      const fontBase64 = fontBuffer.toString("base64");
-      const storyTsSvg = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <style>
-            @font-face {
-              font-family: '${escapeXml(fontFamily)}';
-              src: url('data:font/truetype;charset=utf-8;base64,${fontBase64}') format('truetype');
-              font-weight: ${storyTemplate.font_weight || "normal"};
-              font-style: normal;
-            }${tsFrag.fontFaceCss}
-          </style>
-        </defs>
-        ${tsFrag.textSvg}
-      </svg>`;
+  // Optional Story Text / Header / Code / Timestamp Layers (only rendered when explicitly enabled)
+  if (storyTemplate) {
+    const cfg = storyTemplate.layout_config;
+    const hasMessage = cfg.message_box?.visible === true && Boolean(storyTextOptions?.message);
+    const hasRecipient =
+      cfg.show_recipient !== false && cfg.recipient_box?.visible !== false && Boolean(storyTextOptions?.recipient);
+    const hasCode =
+      cfg.show_code !== false && cfg.code_box?.visible !== false && Boolean(storyTextOptions?.publicCode);
+    const hasTimestamp =
+      cfg.show_timestamp !== false && cfg.timestamp_box?.visible === true && Boolean(publicationTimestamp);
+
+    if (hasMessage || hasRecipient || hasCode || hasTimestamp) {
+      const overlayTextRes = await generateTextOverlaySvg(
+        hasMessage ? storyTextOptions?.message || "" : "",
+        hasRecipient ? storyTextOptions?.recipient : undefined,
+        hasCode ? storyTextOptions?.publicCode : undefined,
+        cfg.show_slide_number !== false ? storyTextOptions?.slideOrder : undefined,
+        storyTemplate,
+        hasTimestamp ? publicationTimestamp : undefined
+      );
       composites.push({
-        input: Buffer.from(storyTsSvg),
+        input: Buffer.from(overlayTextRes.svg),
         left: 0,
         top: 0,
       });

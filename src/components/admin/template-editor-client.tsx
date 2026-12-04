@@ -155,12 +155,13 @@ const DEFAULT_TEMPLATES: CustomTemplate[] = [
     layout_config: {
       story_feed_box: { x: 108, y: 400, width: 864, height: 1080, visible: true, locked: false, fitMode: "contain" },
       message_box: { x: 100, y: 1520, width: 880, height: 240, visible: false, locked: false },
+      recipient_box: { x: 100, y: 140, width: 480, height: 40, visible: false, locked: false },
       timestamp_box: {
         x: 600,
         y: 120,
         width: 380,
         height: 44,
-        visible: true,
+        visible: false,
         locked: false,
         format: "DD MMM YYYY · HH:mm WIB",
         font_size: 24,
@@ -169,11 +170,11 @@ const DEFAULT_TEMPLATES: CustomTemplate[] = [
         opacity: 0.75,
         align: "right",
       },
-      code_box: { x: 100, y: 1800, width: 880, height: 40, visible: true, locked: false },
+      code_box: { x: 100, y: 1800, width: 880, height: 40, visible: false, locked: false },
       show_recipient: false,
-      show_code: true,
+      show_code: false,
       show_slide_number: false,
-      show_timestamp: true,
+      show_timestamp: false,
     },
     is_active: true,
     version: 1,
@@ -348,10 +349,52 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
     }
   };
 
+  const isLayerVisible = (t: CustomTemplate, layerKey: LayerKey): boolean => {
+    const box = t.layout_config[layerKey] as LayerElementConfig | undefined;
+    if (!box || box.visible === false) return false;
+    if (layerKey === "recipient_box" && t.layout_config.show_recipient === false) return false;
+    if (layerKey === "code_box" && t.layout_config.show_code === false) return false;
+    if (layerKey === "timestamp_box" && t.layout_config.show_timestamp === false) return false;
+    return true;
+  };
+
   const toggleLayerVisibility = (layerKey: LayerKey) => {
-    const currentBox = currentTemplate.layout_config[layerKey] as LayerElementConfig | undefined;
-    const isVisible = currentBox?.visible !== false;
-    updateLayerBox(layerKey, { visible: !isVisible });
+    const nextVisible = !isLayerVisible(currentTemplate, layerKey);
+    const next = templates.map((t) => {
+      if (t.id !== selectedId) return t;
+      const defaultFallback: LayerElementConfig =
+        layerKey === "timestamp_box"
+          ? ({
+              x: 600,
+              y: 90,
+              width: 380,
+              height: 40,
+              visible: nextVisible,
+              locked: false,
+              format: "DD MMM YYYY · HH:mm WIB",
+              font_size: 22,
+              font_weight: "500",
+              text_color: "#525252",
+              opacity: 0.75,
+              align: "right",
+            } as TimestampLayerConfig)
+          : { x: 100, y: 100, width: 400, height: 100, visible: nextVisible, locked: false };
+      const currentBox = (t.layout_config[layerKey] as LayerElementConfig) || defaultFallback;
+      return {
+        ...t,
+        layout_config: {
+          ...t.layout_config,
+          ...(layerKey === "recipient_box" ? { show_recipient: nextVisible } : {}),
+          ...(layerKey === "code_box" ? { show_code: nextVisible } : {}),
+          ...(layerKey === "timestamp_box" ? { show_timestamp: nextVisible } : {}),
+          [layerKey]: {
+            ...currentBox,
+            visible: nextVisible,
+          },
+        },
+      };
+    });
+    pushHistory(next);
   };
 
   const toggleLayerLock = (layerKey: LayerKey) => {
@@ -941,7 +984,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                   | LayerElementConfig
                   | undefined;
                 const isSelected = selectedLayer === layer.key;
-                const isVisible = box?.visible !== false;
+                const isVisible = isLayerVisible(currentTemplate, layer.key);
                 const isLocked = !!box?.locked;
 
                 return (
@@ -1678,7 +1721,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
 
                 {/* 3. Recipient Header */}
                 {currentTemplate.layout_config.recipient_box &&
-                  currentTemplate.layout_config.recipient_box.visible !== false && (
+                  isLayerVisible(currentTemplate, "recipient_box") && (
                     <div
                       onMouseDown={(e) => handleMouseDownOnLayer(e, "recipient_box")}
                       style={{
@@ -1709,6 +1752,8 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                   )}
 
                 {/* 4. Message Bounding Box */}
+                {currentTemplate.layout_config.message_box &&
+                  isLayerVisible(currentTemplate, "message_box") && (
                 <div
                   onMouseDown={(e) => handleMouseDownOnLayer(e, "message_box")}
                   style={{
@@ -1773,10 +1818,11 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                     </>
                   )}
                 </div>
+                )}
 
                 {/* 5. Reference Code Box */}
                 {currentTemplate.layout_config.code_box &&
-                  currentTemplate.layout_config.code_box.visible !== false && (
+                  isLayerVisible(currentTemplate, "code_box") && (
                     <div
                       onMouseDown={(e) => handleMouseDownOnLayer(e, "code_box")}
                       style={{
@@ -1808,7 +1854,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
 
                 {/* 6. Publication Timestamp Layer */}
                 {currentTemplate.layout_config.timestamp_box &&
-                  currentTemplate.layout_config.timestamp_box.visible !== false && (() => {
+                  isLayerVisible(currentTemplate, "timestamp_box") && (() => {
                     const tsBox = currentTemplate.layout_config.timestamp_box!;
                     const tsAlign = tsBox.align || "right";
                     const tsText = formatPublicationTimestamp(

@@ -307,12 +307,35 @@ export async function renderUnifiedPreview(
 
     const resolvedPreviewTimestamp = params.sampleTimestamp || new Date().toISOString();
 
+    // When previewing a Story template, render the actual Feed asset using the active Feed template
+    // rather than rendering the Story template's own layers onto the embedded Feed slide.
+    let feedTemplateForRender = template;
+    if (template.category === "story") {
+      const adminClient = createAdminSupabaseClient();
+      const targetFeedCategory = photoBuffer ? "photo_feed" : "text_feed";
+      const { data: activeFeed } = await adminClient
+        .from("templates")
+        .select("*")
+        .eq("is_active", true)
+        .eq("category", targetFeedCategory)
+        .maybeSingle();
+
+      if (activeFeed) {
+        const mapped = activeFeed as unknown as CustomTemplate;
+        const layoutObj = mapped.layout_config as unknown as { overlay_storage_path?: string | null };
+        feedTemplateForRender = {
+          ...mapped,
+          overlay_storage_path: mapped.overlay_storage_path ?? layoutObj?.overlay_storage_path ?? null,
+        };
+      }
+    }
+
     const feedResult = await renderFeedSlideJpeg({
       message,
-      recipient: template.layout_config.show_recipient !== false ? recipient : undefined,
-      publicCode: template.layout_config.show_code !== false ? publicCode : undefined,
-      slideOrder: template.layout_config.show_slide_number !== false ? slideOrder : undefined,
-      template,
+      recipient: feedTemplateForRender.layout_config.show_recipient !== false ? recipient : undefined,
+      publicCode: feedTemplateForRender.layout_config.show_code !== false ? publicCode : undefined,
+      slideOrder: feedTemplateForRender.layout_config.show_slide_number !== false ? slideOrder : undefined,
+      template: feedTemplateForRender,
       photoBuffer,
       publicationTimestamp: resolvedPreviewTimestamp,
     });
@@ -324,17 +347,20 @@ export async function renderUnifiedPreview(
         template,
         undefined,
         undefined,
-        resolvedPreviewTimestamp
+        resolvedPreviewTimestamp,
+        { message, recipient, publicCode, slideOrder }
       );
       storyJpegBase64 = `data:image/jpeg;base64,${storyBuf.toString("base64")}`;
     }
+
+    const isMessageHidden = template.layout_config.message_box?.visible === false;
 
     return {
       success: true,
       feedJpegBase64: `data:image/jpeg;base64,${feedResult.buffer.toString("base64")}`,
       storyJpegBase64,
-      fits: feedResult.fits,
-      overflowReason: feedResult.overflowReason,
+      fits: isMessageHidden ? true : feedResult.fits,
+      overflowReason: isMessageHidden ? undefined : feedResult.overflowReason,
     };
   } catch (err) {
     return {
