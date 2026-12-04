@@ -195,6 +195,7 @@ export async function POST(request: NextRequest) {
       tracking_token_hash: trackingTokenHash,
     };
 
+    let trackingTokenPersisted = true;
     let { data: inserted, error: dbError } = await supabase
       .from("submissions")
       .insert(insertPayload)
@@ -203,6 +204,7 @@ export async function POST(request: NextRequest) {
 
     // Backward-compatible fallback if database migration has not been executed yet
     if (dbError && dbError.message && dbError.message.includes("tracking_token_hash")) {
+      trackingTokenPersisted = false;
       const fallbackPayload = {
         public_code: publicCode,
         recipient: normalizedRecipient || null,
@@ -344,7 +346,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       publicCode: inserted.public_code,
-      trackingToken: rawTrackingToken,
+      trackingToken: trackingTokenPersisted ? rawTrackingToken : null,
       status: "pending",
       moderationStatus: "unreviewed",
       estimatedSchedule,

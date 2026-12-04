@@ -5,6 +5,7 @@
 
 -- 1. Anonymous Fess Tracking Token Hash
 -- Secure, high-entropy 32-byte tracking tokens are hashed with SHA-256 before storage.
+-- Pre-existing submissions created before this migration keep tracking_token_hash = NULL.
 ALTER TABLE public.submissions
   ADD COLUMN IF NOT EXISTS tracking_token_hash VARCHAR(64) NULL;
 
@@ -13,13 +14,31 @@ CREATE INDEX IF NOT EXISTS idx_submissions_tracking_token_hash
   WHERE tracking_token_hash IS NOT NULL;
 
 -- 2. Expand Publication Slots to 3 Daily Publications (12:00, 15:00, 19:00 WIB)
--- Drop existing constraint safely and re-create with 3 slots
+-- Re-create slot_time check constraint and convert unique constraints to partial
+-- unique indexes so cancelled slots never block re-reservation while preserving history.
 ALTER TABLE public.publication_slots
   DROP CONSTRAINT IF EXISTS publication_slots_slot_time_check;
 
 ALTER TABLE public.publication_slots
   ADD CONSTRAINT publication_slots_slot_time_check
   CHECK (slot_time IN ('12:00', '15:00', '19:00'));
+
+ALTER TABLE public.publication_slots
+  DROP CONSTRAINT IF EXISTS uq_publication_slot_time,
+  DROP CONSTRAINT IF EXISTS uq_publication_slot_batch,
+  DROP CONSTRAINT IF EXISTS uq_publication_slot_submission;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_publication_slot_time_active
+  ON public.publication_slots (wib_date, slot_time)
+  WHERE status != 'cancelled';
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_publication_slot_batch_active
+  ON public.publication_slots (batch_id)
+  WHERE status != 'cancelled';
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_publication_slot_submission_active
+  ON public.publication_slots (submission_id)
+  WHERE status != 'cancelled';
 
 -- 3. Update app_settings Defaults & Existing Configuration
 ALTER TABLE public.app_settings
@@ -29,10 +48,11 @@ ALTER TABLE public.app_settings
 UPDATE public.app_settings
 SET
   publish_times = ARRAY['12:00', '15:00', '19:00'],
-  max_daily_feed_posts = 3
+  max_daily_feed_posts = 3,
+  master_automation_enabled = false
 WHERE id = 'global';
 
--- 4. Reconcile Atomic Slot Reservation Function for 3 Daily Slots & 3 Daily Limit
+-- 4. Reconcile Atomic Slot Reservation Function for 3 Daily Slots & Concurrency Safety
 CREATE OR REPLACE FUNCTION public.reserve_publication_slot_atomic(
   p_wib_date DATE,
   p_slot_time VARCHAR(10),
@@ -57,6 +77,9 @@ BEGIN
       'error', format('Invalid publication slot time %s. Allowed slots: 12:00, 15:00, 19:00 WIB', p_slot_time)
     );
   END IF;
+
+  -- Serialize concurrent reservations for the same WIB calendar date
+  PERFORM pg_advisory_xact_lock(hashtext('pub_slot_' || p_wib_date::text));
 
   -- 1. Check if the exact slot is already taken
   SELECT * INTO v_existing_slot
@@ -115,18 +138,26 @@ BEGIN
     'slot_time', p_slot_time,
     'batch_id', p_batch_id
   );
+EXCEPTION
+  WHEN unique_violation THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', format('Concurrent slot reservation conflict for %s %s', p_wib_date, p_slot_time)
+    );
 END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.reserve_publication_slot_atomic TO service_role;
 REVOKE ALL ON FUNCTION public.reserve_publication_slot_atomic(DATE, VARCHAR, UUID, UUID) FROM PUBLIC, anon, authenticated;
 
--- 5. Helper Function: invoke_bobfess_worker (pg_net + Supabase Vault Integration)
--- Securely invokes the production Vercel worker endpoint via HTTP POST.
--- Reads credentials from Supabase Vault (vault.decrypted_secrets) to prevent secret leakage in SQL.
+-- 5. Helper Function: invoke_bobfess_worker (Official pg_net + Supabase Vault Integration)
+-- Securely invokes the production Vercel worker endpoint via net.http_post.
+-- Strictly reads both cron_worker_url and cron_secret from Supabase Vault (no URL override allowed).
+DROP FUNCTION IF EXISTS public.invoke_bobfess_worker(VARCHAR, TEXT);
+DROP FUNCTION IF EXISTS public.invoke_bobfess_worker(VARCHAR);
+
 CREATE OR REPLACE FUNCTION public.invoke_bobfess_worker(
-  p_trigger_source VARCHAR(50) DEFAULT 'cron',
-  p_worker_url TEXT DEFAULT NULL
+  p_trigger_source VARCHAR(50) DEFAULT 'cron'
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -141,55 +172,47 @@ DECLARE
   v_request_id BIGINT;
   v_payload JSONB;
 BEGIN
-  -- Determine worker URL from parameter or Supabase Vault
-  IF p_worker_url IS NOT NULL AND length(p_worker_url) > 0 THEN
-    v_url := p_worker_url;
-  ELSE
-    BEGIN
-      SELECT decrypted_secret INTO v_url
-      FROM vault.decrypted_secrets
-      WHERE name = 'cron_worker_url'
-      LIMIT 1;
-    EXCEPTION WHEN OTHERS THEN
-      v_url := NULL;
-    END;
+  IF p_trigger_source NOT IN ('cron', 'storage_maintenance', 'token_maintenance') THEN
+    RAISE EXCEPTION 'Invalid trigger_source: %. Allowed: cron, storage_maintenance, token_maintenance', p_trigger_source;
   END IF;
 
-  IF v_url IS NULL OR length(v_url) = 0 THEN
+  -- Retrieve worker URL strictly from Supabase Vault (no caller URL override)
+  SELECT decrypted_secret INTO v_url
+  FROM vault.decrypted_secrets
+  WHERE name = 'cron_worker_url'
+  LIMIT 1;
+
+  IF v_url IS NULL OR length(trim(v_url)) = 0 OR v_url !~ '^https://.*/api/cron/worker$' THEN
     RETURN jsonb_build_object(
       'success', false,
-      'error', 'Worker URL not configured. Store cron_worker_url in Supabase Vault or pass p_worker_url parameter.'
+      'error', 'Invalid or missing cron_worker_url in Supabase Vault. Expected https://<domain>/api/cron/worker.'
     );
   END IF;
 
-  -- Retrieve CRON_SECRET from Supabase Vault
-  BEGIN
-    SELECT decrypted_secret INTO v_secret_val
-    FROM vault.decrypted_secrets
-    WHERE name = 'cron_secret'
-    LIMIT 1;
-  EXCEPTION WHEN OTHERS THEN
-    v_secret_val := NULL;
-  END;
+  -- Retrieve CRON_SECRET strictly from Supabase Vault
+  SELECT decrypted_secret INTO v_secret_val
+  FROM vault.decrypted_secrets
+  WHERE name = 'cron_secret'
+  LIMIT 1;
 
-  IF v_secret_val IS NULL OR length(v_secret_val) = 0 THEN
+  IF v_secret_val IS NULL OR length(trim(v_secret_val)) < 32 THEN
     RETURN jsonb_build_object(
       'success', false,
-      'error', 'CRON_SECRET not found in Supabase Vault. Store cron_secret in Supabase Vault.'
+      'error', 'CRON_SECRET not found or insufficiently strong in Supabase Vault (cron_secret).'
     );
   END IF;
 
   v_auth_header := 'Bearer ' || v_secret_val;
   v_payload := jsonb_build_object('triggerSource', p_trigger_source);
 
-  -- Dispatch asynchronous HTTP POST using pg_net
-  SELECT extensions.http_post(
+  -- Dispatch asynchronous HTTP POST using official Supabase pg_net (net.http_post)
+  SELECT net.http_post(
     url := v_url,
+    body := v_payload,
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
       'Authorization', v_auth_header
-    ),
-    body := v_payload
+    )
   ) INTO v_request_id;
 
   RETURN jsonb_build_object(
@@ -201,79 +224,63 @@ BEGIN
 END;
 $$;
 
-GRANT EXECUTE ON FUNCTION public.invoke_bobfess_worker TO service_role;
-REVOKE ALL ON FUNCTION public.invoke_bobfess_worker(VARCHAR, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.invoke_bobfess_worker(VARCHAR) TO service_role;
+REVOKE ALL ON FUNCTION public.invoke_bobfess_worker(VARCHAR) FROM PUBLIC, anon, authenticated;
 
--- 6. Supabase pg_cron Idempotent Registration (KEPT INACTIVE BY DEFAULT)
--- All jobs are registered with active = false.
+-- 6. Verify Required Extensions & Register 3 Independent pg_cron Jobs (KEPT INACTIVE BY DEFAULT)
+-- Fails loudly if pg_cron, pg_net, or supabase_vault is missing or registration fails.
 -- Schedule mapping (WIB to UTC):
--- - Main worker: every 5 minutes (*/5 * * * *)
--- - 12:00 WIB publication slot: 05:00 UTC (0 5 * * *)
--- - 15:00 WIB publication slot: 08:00 UTC (0 8 * * *)
--- - 19:00 WIB publication slot: 12:00 UTC (0 12 * * *)
--- - 03:00 WIB storage maintenance: 20:00 UTC previous day (0 20 * * *)
--- - 04:00 WIB token maintenance: 21:00 UTC previous day (0 21 * * *)
+-- - Main worker (covers 12:00, 15:00, 19:00 WIB slots): every 5 minutes (*/5 * * * *)
+-- - Storage maintenance (03:00 WIB): 20:00 UTC previous day (0 20 * * *)
+-- - Token maintenance (04:00 WIB): 21:00 UTC previous day (0 21 * * *)
 
 DO $$
 BEGIN
-  -- Verify pg_cron is installed before scheduling
-  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
-    -- Unschedule existing jobs to prevent duplicate entries
-    PERFORM cron.unschedule(jobname)
-    FROM cron.job
-    WHERE jobname IN (
-      'bobfess_main_worker',
-      'bobfess_publish_slot_1200',
-      'bobfess_publish_slot_1500',
-      'bobfess_publish_slot_1900',
-      'bobfess_storage_maintenance',
-      'bobfess_token_maintenance'
-    );
-
-    -- Register jobs with active = false (Safe: recurring cron jobs remain INACTIVE until final approval)
-    PERFORM cron.schedule(
-      'bobfess_main_worker',
-      '*/5 * * * *',
-      'SELECT public.invoke_bobfess_worker(''cron'');'
-    );
-    UPDATE cron.job SET active = false WHERE jobname = 'bobfess_main_worker';
-
-    PERFORM cron.schedule(
-      'bobfess_publish_slot_1200',
-      '0 5 * * *',
-      'SELECT public.invoke_bobfess_worker(''cron'');'
-    );
-    UPDATE cron.job SET active = false WHERE jobname = 'bobfess_publish_slot_1200';
-
-    PERFORM cron.schedule(
-      'bobfess_publish_slot_1500',
-      '0 8 * * *',
-      'SELECT public.invoke_bobfess_worker(''cron'');'
-    );
-    UPDATE cron.job SET active = false WHERE jobname = 'bobfess_publish_slot_1500';
-
-    PERFORM cron.schedule(
-      'bobfess_publish_slot_1900',
-      '0 12 * * *',
-      'SELECT public.invoke_bobfess_worker(''cron'');'
-    );
-    UPDATE cron.job SET active = false WHERE jobname = 'bobfess_publish_slot_1900';
-
-    PERFORM cron.schedule(
-      'bobfess_storage_maintenance',
-      '0 20 * * *',
-      'SELECT public.invoke_bobfess_worker(''storage_maintenance'');'
-    );
-    UPDATE cron.job SET active = false WHERE jobname = 'bobfess_storage_maintenance';
-
-    PERFORM cron.schedule(
-      'bobfess_token_maintenance',
-      '0 21 * * *',
-      'SELECT public.invoke_bobfess_worker(''token_maintenance'');'
-    );
-    UPDATE cron.job SET active = false WHERE jobname = 'bobfess_token_maintenance';
+  IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+    RAISE EXCEPTION 'Required extension pg_cron is not installed. Enable pg_cron in Supabase Dashboard -> Database -> Extensions.';
   END IF;
-EXCEPTION WHEN OTHERS THEN
-  -- Safe notice if pg_cron requires manual Supabase Dashboard extension activation
-  RAISE NOTICE 'pg_cron registration skipped or completed with notice: %', SQLERRM;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_net') THEN
+    RAISE EXCEPTION 'Required extension pg_net is not installed. Enable pg_net in Supabase Dashboard -> Database -> Extensions.';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'supabase_vault') THEN
+    RAISE EXCEPTION 'Required extension supabase_vault is not installed. Enable supabase_vault in Supabase Dashboard -> Database -> Extensions.';
+  END IF;
+
+  -- Unschedule any existing/legacy BOBFESS jobs to prevent duplicates
+  PERFORM cron.unschedule(jobname)
+  FROM cron.job
+  WHERE jobname IN (
+    'bobfess_main_worker',
+    'bobfess_publish_slot_1200',
+    'bobfess_publish_slot_1500',
+    'bobfess_publish_slot_1900',
+    'bobfess_storage_maintenance',
+    'bobfess_token_maintenance'
+  );
+
+  -- 1. Main Worker (every 5 minutes, covers 12:00, 15:00, and 19:00 WIB publication slots)
+  PERFORM cron.schedule(
+    'bobfess_main_worker',
+    '*/5 * * * *',
+    'SELECT public.invoke_bobfess_worker(''cron'');'
+  );
+  UPDATE cron.job SET active = false WHERE jobname = 'bobfess_main_worker';
+
+  -- 2. Storage Maintenance (03:00 WIB = 20:00 UTC)
+  PERFORM cron.schedule(
+    'bobfess_storage_maintenance',
+    '0 20 * * *',
+    'SELECT public.invoke_bobfess_worker(''storage_maintenance'');'
+  );
+  UPDATE cron.job SET active = false WHERE jobname = 'bobfess_storage_maintenance';
+
+  -- 3. Token Health & Refresh Maintenance (04:00 WIB = 21:00 UTC)
+  PERFORM cron.schedule(
+    'bobfess_token_maintenance',
+    '0 21 * * *',
+    'SELECT public.invoke_bobfess_worker(''token_maintenance'');'
+  );
+  UPDATE cron.job SET active = false WHERE jobname = 'bobfess_token_maintenance';
 END $$;

@@ -35,6 +35,8 @@ import { selectNextEligibleSubmission } from "../src/lib/publishing/queue-select
 import { recoverStaleJobs } from "../src/lib/publishing/stale-job-recovery";
 import { BUSINESS_RULES } from "../src/lib/constants";
 import crypto from "crypto";
+import fs from "fs";
+import path from "path";
 
 async function runPhase09CTests() {
   console.log("=== PHASE 09C PRODUCTION SCHEDULER & ANONYMOUS TRACKING ACCEPTANCE SUITE ===\n");
@@ -425,6 +427,31 @@ async function runPhase09CTests() {
     // Empty queue test: selectNextEligibleSubmission
     const queueSelection = await selectNextEligibleSubmission(1);
     assert(Array.isArray(queueSelection.eligibleSubmissions), "Queue selector returns array safely for empty/sparse queue");
+  }
+
+  // =========================================================================
+  // 8. MIGRATION 08 SQL VALIDATION (PG_NET, VAULT, 3 CRON JOBS, CONCURRENCY)
+  // =========================================================================
+  console.log("\n--- 8. MIGRATION 08 SQL SECURITY & STRUCTURE VALIDATION ---");
+  {
+    const sqlPath = path.join(process.cwd(), "supabase/migrations/20261128000008_phase09c_scheduler_and_tracking.sql");
+    const sql = fs.readFileSync(sqlPath, "utf8");
+
+    assert(sql.includes("net.http_post("), "Migration uses official net.http_post");
+    assert(!sql.includes("extensions.http_post"), "Migration does not use extensions.http_post");
+    assert(!sql.includes("p_worker_url"), "Migration removes p_worker_url override parameter");
+    assert(sql.includes("pg_advisory_xact_lock"), "Atomic slot reservation uses pg_advisory_xact_lock for concurrency safety");
+    assert(sql.includes("uq_publication_slot_time_active"), "Partial unique index protects active (wib_date, slot_time) slots");
+    assert(sql.includes("RAISE EXCEPTION 'Required extension pg_cron"), "Migration fails loudly if pg_cron is missing");
+    assert(sql.includes("RAISE EXCEPTION 'Required extension pg_net"), "Migration fails loudly if pg_net is missing");
+    assert(sql.includes("RAISE EXCEPTION 'Required extension supabase_vault"), "Migration fails loudly if supabase_vault is missing");
+    assert(!sql.includes("RAISE NOTICE 'pg_cron registration skipped"), "Migration does not swallow cron registration failures");
+
+    const scheduleMatches = sql.match(/PERFORM cron\.schedule\(/g) || [];
+    assert(scheduleMatches.length === 3, "Migration schedules exactly 3 independent cron jobs");
+    assert(sql.includes("UPDATE cron.job SET active = false WHERE jobname = 'bobfess_main_worker'"), "Main worker cron job kept inactive");
+    assert(sql.includes("UPDATE cron.job SET active = false WHERE jobname = 'bobfess_storage_maintenance'"), "Storage maintenance cron job kept inactive");
+    assert(sql.includes("UPDATE cron.job SET active = false WHERE jobname = 'bobfess_token_maintenance'"), "Token maintenance cron job kept inactive");
   }
 
   console.log(`\n=== PHASE 09C TEST RESULTS: ${passed} PASSED, ${failed} FAILED ===`);
