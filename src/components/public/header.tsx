@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { InstagramIcon } from "@/components/ui/icons";
+import { InstagramIcon, ThreadsIcon } from "@/components/ui/icons";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { APP_CONFIG } from "@/lib/constants";
 
@@ -14,16 +14,26 @@ export function Header() {
           <BrandLogo size="md" />
         </Link>
 
-        <nav className="flex items-center">
+        <nav className="flex items-center gap-2" aria-label="Social media">
           <a
             href={APP_CONFIG.instagramUrl}
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Instagram Kampung Inggris Fess"
-            className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/60 hover:bg-white/90 text-xs font-semibold text-[#182637] border border-white/80 transition-colors"
+            title="Instagram"
+            className="w-10 h-10 inline-flex items-center justify-center rounded-full bg-white/60 hover:bg-white/95 text-[#2563EB] border border-white/80 transition-colors"
           >
-            <InstagramIcon className="w-4 h-4 text-[#2563EB]" />
-            <span className="hidden sm:inline">@{APP_CONFIG.instagramHandle}</span>
+            <InstagramIcon className="w-4 h-4" />
+          </a>
+          <a
+            href={APP_CONFIG.threadsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Threads Kampung Inggris Fess"
+            title="Threads"
+            className="w-10 h-10 inline-flex items-center justify-center rounded-full bg-white/60 hover:bg-white/95 text-[#182637] border border-white/80 transition-colors"
+          >
+            <ThreadsIcon className="w-4 h-4" />
           </a>
         </nav>
       </div>
