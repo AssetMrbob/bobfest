@@ -36,7 +36,7 @@ export interface SupabaseDatabaseSchema {
       Row: {
         id: string;
         slot_timestamp: string;
-        slot_label: "12:00_WIB" | "19:00_WIB";
+        slot_label: "12:00_WIB" | "15:00_WIB" | "19:00_WIB";
         submission_ids: string[];
         status: "pending" | "generating" | "ready" | "published" | "failed";
         feed_container_id: string | null;

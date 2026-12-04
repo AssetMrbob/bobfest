@@ -40,7 +40,7 @@ export interface IntegrationState {
 
 export interface QueueSlot {
   id: string;
-  timeSlot: string; // "12:00 WIB" | "19:00 WIB"
+  timeSlot: string; // "12:00 WIB" | "15:00 WIB" | "19:00 WIB"
   scheduledDate: string;
   carouselTitle: string;
   submissions: Submission[];

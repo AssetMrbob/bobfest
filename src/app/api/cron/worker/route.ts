@@ -66,7 +66,11 @@ export async function POST(req: NextRequest) {
 
   try {
     // Parse optional body for trigger parameters
-    let body: { triggerSource?: "cron" | "manual" | "diagnostic"; forceRunSlot?: boolean; dryRun?: boolean } = {};
+    let body: {
+      triggerSource?: "cron" | "manual" | "diagnostic" | "storage_maintenance" | "token_maintenance" | "publish_slot";
+      forceRunSlot?: boolean;
+      dryRun?: boolean;
+    } = {};
     try {
       body = await req.json();
     } catch {

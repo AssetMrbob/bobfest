@@ -31,6 +31,7 @@ export interface Database {
           created_at: string;
           updated_at: string;
           published_at: string | null;
+          tracking_token_hash: string | null;
         };
         Insert: {
           id?: string;
@@ -43,6 +44,7 @@ export interface Database {
           created_at?: string;
           updated_at?: string;
           published_at?: string | null;
+          tracking_token_hash?: string | null;
         };
         Update: {
           id?: string;
@@ -55,6 +57,7 @@ export interface Database {
           created_at?: string;
           updated_at?: string;
           published_at?: string | null;
+          tracking_token_hash?: string | null;
         };
         Relationships: [];
       };

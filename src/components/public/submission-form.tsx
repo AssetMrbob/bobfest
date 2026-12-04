@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, CheckCircle2, Plus, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { AlertCircle, CheckCircle2, Clock, Copy, Check, ExternalLink, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,6 +18,7 @@ interface SlideState {
 }
 
 export function SubmissionForm() {
+  const router = useRouter();
   const [recipient, setRecipient] = React.useState("");
   const [slide1, setSlide1] = React.useState<SlideState>({
     message: "",
@@ -35,6 +37,9 @@ export function SubmissionForm() {
   const [formState, setFormState] = React.useState<FormSubmissionState>("idle");
   const [errors, setErrors] = React.useState<FormErrors>({});
   const [publicCode, setPublicCode] = React.useState<string | null>(null);
+  const [trackingToken, setTrackingToken] = React.useState<string | null>(null);
+  const [estimatedSchedule, setEstimatedSchedule] = React.useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = React.useState(false);
 
   const validateForm = (): boolean => {
     const newErrors: FormErrors = {};
@@ -130,12 +135,28 @@ export function SubmissionForm() {
       }
 
       setPublicCode(data.publicCode || null);
+      setTrackingToken(data.trackingToken || null);
+      if (data.estimatedSchedule?.formattedWib) {
+        setEstimatedSchedule(data.estimatedSchedule.formattedWib);
+      }
       setFormState("success");
     } catch {
       setFormState("error");
       setErrors({
         general: "Network error. Please check your connection and try again.",
       });
+    }
+  };
+
+  const handleCopyTrackingLink = async () => {
+    if (!trackingToken) return;
+    try {
+      const fullUrl = `${window.location.origin}/track/${trackingToken}`;
+      await navigator.clipboard.writeText(fullUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      // Fallback
     }
   };
 
@@ -146,6 +167,9 @@ export function SubmissionForm() {
     setHasSecondSlide(false);
     setErrors({});
     setPublicCode(null);
+    setTrackingToken(null);
+    setEstimatedSchedule(null);
+    setCopiedLink(false);
     setFormState("idle");
   };
 
@@ -157,34 +181,83 @@ export function SubmissionForm() {
             <CheckCircle2 className="w-6 h-6" />
           </div>
           <div className="space-y-1">
-            <h2 className="text-lg font-semibold text-[#171717]">
-              Submission Received
+            <h2 className="text-xl font-bold tracking-tight text-[#171717]">
+              Fess berhasil dikirim!
             </h2>
-            <p className="text-xs text-[#737373]">
-              Your confession is queued for moderation and scheduled publication.
+            <p className="text-xs text-[#737373] max-w-sm mx-auto">
+              Cerita kamu sudah masuk dan akan melalui proses moderasi terlebih dahulu.
             </p>
           </div>
 
-          {publicCode && (
-            <div className="bg-[#FAFAFA] border border-[#E5E7EB] rounded-xl p-4 max-w-xs mx-auto">
-              <span className="text-[11px] font-mono text-[#737373] uppercase tracking-wider block mb-1">
-                Reference Code
+          <div className="bg-[#FAFAFA] border border-[#E5E7EB] rounded-xl p-4 max-w-sm mx-auto space-y-3 text-left">
+            <div className="flex items-center justify-between pb-2 border-b border-[#E5E7EB]">
+              <span className="text-[11px] font-mono text-[#737373] uppercase tracking-wider">
+                Kode Referensi
               </span>
-              <span className="text-base font-mono font-bold text-[#171717] select-all">
-                {publicCode}
+              <span className="text-sm font-mono font-bold text-[#171717] select-all">
+                {publicCode || "-"}
               </span>
             </div>
-          )}
 
-          <div className="pt-2">
-            <Button
+            <div className="flex items-center justify-between pb-2 border-b border-[#E5E7EB]">
+              <span className="text-xs text-[#737373]">Status Moderasi</span>
+              <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]">
+                Menunggu Moderasi
+              </span>
+            </div>
+
+            {estimatedSchedule && (
+              <div className="space-y-1 pt-0.5">
+                <span className="text-[11px] text-[#737373] block">
+                  Estimasi jadwal tayang jika lolos moderasi:
+                </span>
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#171717]">
+                  <Clock className="w-3.5 h-3.5 text-[#2563EB]" />
+                  <span>{estimatedSchedule}</span>
+                </div>
+                <p className="text-[10px] text-[#9CA3AF] leading-tight pt-0.5">
+                  Jadwal dapat berubah tergantung hasil moderasi dan antrean publikasi.
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2 max-w-sm mx-auto">
+            {trackingToken && (
+              <>
+                <Button
+                  type="button"
+                  onClick={handleCopyTrackingLink}
+                  variant="outline"
+                  size="md"
+                  className="w-full text-xs font-medium inline-flex items-center justify-center gap-1.5"
+                >
+                  {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedLink ? "Link Tersalin!" : "Salin Link Pelacakan"}</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  onClick={() => router.push(`/track/${trackingToken}`)}
+                  variant="primary"
+                  size="md"
+                  className="w-full text-xs font-medium inline-flex items-center justify-center gap-1.5"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Lacak Fess Saya</span>
+                </Button>
+              </>
+            )}
+          </div>
+
+          <div className="pt-1">
+            <button
+              type="button"
               onClick={handleReset}
-              variant="outline"
-              size="md"
-              className="w-full sm:w-auto"
+              className="text-xs text-[#737373] hover:text-[#171717] underline transition-colors"
             >
-              Send Another
-            </Button>
+              Kirim Fess Lainnya
+            </button>
           </div>
         </div>
       )}
@@ -374,7 +447,7 @@ export function SubmissionForm() {
           </Button>
 
           <p className="text-[11px] text-[#737373] text-center leading-relaxed">
-            Submissions are anonymous and processed with privacy-first automated moderation before scheduled publication at 12:00 or 19:00 WIB.
+            Submissions are anonymous and processed with privacy-first automated moderation before scheduled publication at 12:00, 15:00, or 19:00 WIB.
           </p>
         </form>
       )}

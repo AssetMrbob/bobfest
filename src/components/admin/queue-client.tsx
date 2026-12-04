@@ -143,7 +143,7 @@ export function QueueClient({ initialData }: QueueClientProps) {
             Publishing Queue
           </h1>
           <p className="text-xs text-[#737373] mt-0.5">
-            Cadence: 12:00 & 19:00 WIB (Asia/Jakarta) · 1 Menfess = 1 Instagram Feed + 1 Story + 1 Threads Post.
+            Cadence: 12:00, 15:00 & 19:00 WIB (Asia/Jakarta) · 1 Menfess = 1 Instagram Feed + 1 Story + 1 Threads Post.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -214,7 +214,7 @@ export function QueueClient({ initialData }: QueueClientProps) {
         <h2 className="text-sm font-semibold text-[#171717]">Scheduled Batches (Ready for Publishing)</h2>
         {batches.length === 0 ? (
           <div className="p-8 text-center bg-[#FAFAFA] border border-[#E5E7EB] rounded-xl text-xs text-[#737373]">
-            No batches scheduled currently. Approved submissions queued below will be batched into the next available 12:00 or 19:00 slot.
+            No batches scheduled currently. Approved submissions queued below will be batched into the next available 12:00, 15:00, or 19:00 slot.
           </div>
         ) : (
           <div className="space-y-3">

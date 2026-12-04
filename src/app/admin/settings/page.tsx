@@ -214,12 +214,12 @@ async function SettingsContent() {
                 Daily Scheduled Slots (Asia/Jakarta)
               </label>
               <Input
-                defaultValue={settings.publish_times?.join(", ") ?? "12:00, 19:00"}
+                defaultValue={settings.publish_times?.join(", ") ?? "12:00, 15:00, 19:00"}
                 disabled
                 className="h-9 text-xs"
               />
               <span className="text-[11px] text-[#737373] mt-1 block">
-                Fixed publication at 12:00 WIB and 19:00 WIB.
+                Fixed publication at 12:00 WIB, 15:00 WIB, and 19:00 WIB.
               </span>
             </div>
 

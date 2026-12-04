@@ -10,7 +10,7 @@ import { recoverStaleJobs } from "./stale-job-recovery";
 import { Json } from "@/lib/supabase/types";
 
 export interface WorkerExecutionOptions {
-  triggerSource?: "cron" | "manual" | "diagnostic";
+  triggerSource?: "cron" | "manual" | "diagnostic" | "storage_maintenance" | "token_maintenance" | "publish_slot";
   forceRunSlot?: boolean;
   dryRun?: boolean;
 }
@@ -47,10 +47,11 @@ export interface WorkerExecutionSummary {
  * Safety & Reliability Rules:
  * 1. Global Deployment Safety Gate & Database Master Automation Gate.
  * 2. Fail closed unless both are enabled (except read-only diagnostic mode).
- * 3. Atomic publication slot reservations (12:00 & 19:00 WIB, max 2 posts/day).
+ * 3. Atomic publication slot reservations (12:00, 15:00 & 19:00 WIB, max 3 posts/day).
  * 4. Distributed lock to prevent parallel worker collisions.
  * 5. Bounded, resumable steps.
  * 6. Structured heartbeat persistence in `scheduler_health`.
+ * 7. Maintenance jobs dispatched independently without triggering publication.
  */
 export async function runBackgroundWorker(
   options: WorkerExecutionOptions = {}
@@ -103,6 +104,54 @@ export async function runBackgroundWorker(
     return summary;
   }
 
+  // Independent Storage Maintenance Execution
+  if (options.triggerSource === "storage_maintenance") {
+    const maintLock = await DistributedLockManager.acquireLock("lock:storage_maintenance", 300, workerId);
+    if (!maintLock.acquired) {
+      summary.status = "locked";
+      summary.message = `Storage maintenance skipped: another worker (${maintLock.ownerId}) holds the active lease.`;
+      summary.durationMs = Date.now() - startTime;
+      return summary;
+    }
+    try {
+      await performStorageMaintenance();
+      summary.actionsTaken.storageMaintenanceRun = true;
+      summary.message = "Storage maintenance executed independently.";
+    } catch (maintErr) {
+      summary.status = "error";
+      summary.message = `Storage maintenance error: ${(maintErr as Error).message}`;
+    } finally {
+      summary.durationMs = Date.now() - startTime;
+      await updateSchedulerHeartbeat(adminClient, summary);
+      await DistributedLockManager.releaseLock("lock:storage_maintenance", workerId, maintLock.fencingToken);
+    }
+    return summary;
+  }
+
+  // Independent Token Health and Refresh Execution
+  if (options.triggerSource === "token_maintenance") {
+    const tokenLock = await DistributedLockManager.acquireLock("lock:token_maintenance", 120, workerId);
+    if (!tokenLock.acquired) {
+      summary.status = "locked";
+      summary.message = `Token maintenance skipped: another worker (${tokenLock.ownerId}) holds the active lease.`;
+      summary.durationMs = Date.now() - startTime;
+      return summary;
+    }
+    try {
+      await performTokenHealthAndRefresh();
+      summary.actionsTaken.tokensChecked = true;
+      summary.message = "Token health check and refresh executed independently.";
+    } catch (tokErr) {
+      summary.status = "error";
+      summary.message = `Token maintenance error: ${(tokErr as Error).message}`;
+    } finally {
+      summary.durationMs = Date.now() - startTime;
+      await updateSchedulerHeartbeat(adminClient, summary);
+      await DistributedLockManager.releaseLock("lock:token_maintenance", workerId, tokenLock.fencingToken);
+    }
+    return summary;
+  }
+
   // If automation disabled and not an explicit force-run, skip publication
   if (!isAutomationEnabled && !options.forceRunSlot) {
     summary.status = "skipped_disabled";
@@ -134,15 +183,15 @@ export async function runBackgroundWorker(
       staleRep.recoveredPlatformDeliveries + staleRep.recoveredQueueJobs;
 
     // Step B: Scheduled Maintenance checks
-    // Daily Storage Maintenance (runs if WIB hour is 03 or if explicitly triggered)
+    // Daily Storage Maintenance (runs if WIB hour is 03 or if explicitly triggered via manual)
     const jakartaHours = new Date(Date.now() + 7 * 60 * 60 * 1000).getUTCHours();
-    if (jakartaHours === 3 || options.triggerSource === "manual") {
+    if (options.triggerSource === "manual" && jakartaHours === 3) {
       await performStorageMaintenance();
       summary.actionsTaken.storageMaintenanceRun = true;
     }
 
-    // Daily Token Health (runs if WIB hour is 04 or if explicitly triggered)
-    if (jakartaHours === 4 || options.triggerSource === "manual") {
+    // Daily Token Health (runs if WIB hour is 04 or if explicitly triggered via manual)
+    if (options.triggerSource === "manual" && jakartaHours === 4) {
       await performTokenHealthAndRefresh();
       summary.actionsTaken.tokensChecked = true;
     }
@@ -171,7 +220,7 @@ export async function runBackgroundWorker(
     // Step D: Evaluate Publication Window
     // Only start new Menfess publication if currently in an authorized slot window
     if (!slotEval.isPublicationWindow && !options.forceRunSlot) {
-      summary.message = `Current time is outside publication window (Slots: 12:00 & 19:00 WIB, Catch-up: ${catchupMinutes}m). Next slot: ${summary.slotEvaluation.nextSlotTime}`;
+      summary.message = `Current time is outside publication window (Slots: 12:00, 15:00 & 19:00 WIB, Catch-up: ${catchupMinutes}m). Next slot: ${summary.slotEvaluation.nextSlotTime}`;
       summary.durationMs = Date.now() - startTime;
       await updateSchedulerHeartbeat(adminClient, summary);
       return summary;

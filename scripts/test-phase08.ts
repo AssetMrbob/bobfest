@@ -45,19 +45,25 @@ async function runTests() {
     assert(eval12.activeSlotTime === "12:00", "12:15 WIB active slot is 12:00");
     assert(eval12.minutesIntoWindow === 15, "12:15 WIB minutes into window is 15");
 
-    // Case B: 12:35 WIB (05:35 UTC) -> Outside 30m catch-up window -> Next is 19:00 WIB
+    // Case B: 12:35 WIB (05:35 UTC) -> Outside 30m catch-up window -> Next is 15:00 WIB
     const time12_35Wib = new Date("2026-11-28T05:35:00.000Z");
     const evalMissed = evaluatePublicationSlot(time12_35Wib, 30);
     assert(evalMissed.isPublicationWindow === false, "12:35 WIB is recognized as outside catch-up window");
-    assert(evalMissed.nextSlotTime === "19:00", "Next slot after missed 12:00 is 19:00 WIB");
+    assert(evalMissed.nextSlotTime === "15:00", "Next slot after missed 12:00 is 15:00 WIB");
 
-    // Case C: 19:05 WIB (12:05 UTC) -> Inside 19:00 slot window
+    // Case C: 15:10 WIB (08:10 UTC) -> Inside 15:00 slot window
+    const time15_10Wib = new Date("2026-11-28T08:10:00.000Z");
+    const eval15 = evaluatePublicationSlot(time15_10Wib, 30);
+    assert(eval15.isPublicationWindow === true, "15:10 WIB is recognized as inside publication window");
+    assert(eval15.activeSlotTime === "15:00", "15:10 WIB active slot is 15:00");
+
+    // Case D: 19:05 WIB (12:05 UTC) -> Inside 19:00 slot window
     const time19_05Wib = new Date("2026-11-28T12:05:00.000Z");
     const eval19 = evaluatePublicationSlot(time19_05Wib, 30);
     assert(eval19.isPublicationWindow === true, "19:05 WIB is recognized as inside publication window");
     assert(eval19.activeSlotTime === "19:00", "19:05 WIB active slot is 19:00");
 
-    // Case D: 20:00 WIB (13:00 UTC) -> Outside window, next slot is tomorrow 12:00 WIB
+    // Case E: 20:00 WIB (13:00 UTC) -> Outside window, next slot is tomorrow 12:00 WIB
     const time20_00Wib = new Date("2026-11-28T13:00:00.000Z");
     const evalTomorrow = evaluatePublicationSlot(time20_00Wib, 30);
     assert(evalTomorrow.isPublicationWindow === false, "20:00 WIB is outside publication window");

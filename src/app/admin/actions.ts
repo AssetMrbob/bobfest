@@ -122,7 +122,7 @@ export async function getDashboardMetrics(dateRange: "today" | "7d" | "30d" | "a
         lastReconciledAt: new Date().toISOString(),
       },
       nextScheduledSlot: {
-        time: "19:00 WIB",
+        time: `${evaluatePublicationSlot(new Date()).nextSlotTime} WIB (${evaluatePublicationSlot(new Date()).nextSlotDate})`,
         timezone: "Asia/Jakarta",
       },
       integrations: {
@@ -206,7 +206,7 @@ export async function getDashboardMetrics(dateRange: "today" | "7d" | "30d" | "a
       rejectedCount,
       storageMetrics,
       nextScheduledSlot: {
-        time: "19:00 WIB",
+        time: `${evaluatePublicationSlot(new Date()).nextSlotTime} WIB (${evaluatePublicationSlot(new Date()).nextSlotDate})`,
         timezone: "Asia/Jakarta",
       },
       integrations: {
@@ -259,7 +259,7 @@ export async function getDashboardMetrics(dateRange: "today" | "7d" | "30d" | "a
         lastReconciledAt: new Date().toISOString(),
       },
       nextScheduledSlot: {
-        time: "19:00 WIB",
+        time: `${evaluatePublicationSlot(new Date()).nextSlotTime} WIB (${evaluatePublicationSlot(new Date()).nextSlotDate})`,
         timezone: "Asia/Jakarta",
       },
       integrations: {
@@ -445,8 +445,8 @@ export async function getAppSettings() {
       serviceUnavailable: true,
       accept_submissions: true,
       auto_publish_enabled: false,
-      max_daily_feed_posts: 2,
-      publish_times: ["12:00", "19:00"],
+      max_daily_feed_posts: 3,
+      publish_times: ["12:00", "15:00", "19:00"],
       timezone: "Asia/Jakarta",
       auto_story_enabled: true,
       max_carousel_slides: 5,
@@ -805,7 +805,7 @@ export async function createPublicationBatch(scheduledTime: string, submissionId
     return { error: "This submission is already assigned to a publication batch." };
   }
 
-  // 2. Atomic Daily Limit Enforcement: Maximum 2 publications per day
+  // 2. Atomic Daily Limit Enforcement: Maximum 3 publications per day
   const targetDate = new Date(scheduledTime);
   const dayStart = new Date(targetDate);
   dayStart.setHours(0, 0, 0, 0);
@@ -823,8 +823,8 @@ export async function createPublicationBatch(scheduledTime: string, submissionId
     return { error: `Failed to check daily publication limit: ${countErr.message}` };
   }
 
-  if (dailyCount !== null && dailyCount >= 2) {
-    return { error: "Daily publication limit reached (maximum 2 Menfess publications per day at 12:00 and 19:00 WIB)." };
+  if (dailyCount !== null && dailyCount >= 3) {
+    return { error: "Daily publication limit reached (maximum 3 Menfess publications per day at 12:00, 15:00, and 19:00 WIB)." };
   }
 
   // Create batch linked 1:1 to submission
@@ -843,8 +843,9 @@ export async function createPublicationBatch(scheduledTime: string, submissionId
   // 3. Atomically reserve slot using evaluatePublicationSlot & reservePublicationSlot
   const scheduledDate = new Date(scheduledTime);
   const evalSlot = evaluatePublicationSlot(scheduledDate);
-  const slotTime: "12:00" | "19:00" =
-    scheduledDate.getUTCHours() + 7 >= 16 ? "19:00" : "12:00";
+  const wibHours = scheduledDate.getUTCHours() + 7;
+  const slotTime: "12:00" | "15:00" | "19:00" =
+    wibHours >= 17 ? "19:00" : wibHours >= 14 ? "15:00" : "12:00";
 
   const slotRes = await reservePublicationSlot({
     wibDate: evalSlot.currentWibDate,

@@ -3,7 +3,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 export interface SlotEvaluation {
   isPublicationWindow: boolean;
   currentWibDate: string; // YYYY-MM-DD
-  activeSlotTime: "12:00" | "19:00" | null;
+  activeSlotTime: "12:00" | "15:00" | "19:00" | null;
   minutesIntoWindow: number;
   nextSlotTime: string;
   nextSlotDate: string;
@@ -11,7 +11,7 @@ export interface SlotEvaluation {
 
 /**
  * Calculates current Asia/Jakarta time and slot eligibility.
- * Standard slots: 12:00 WIB and 19:00 WIB.
+ * Standard slots: 12:00 WIB, 15:00 WIB, and 19:00 WIB.
  * Catch-up window: default 30 minutes.
  */
 export function evaluatePublicationSlot(
@@ -29,9 +29,10 @@ export function evaluatePublicationSlot(
   const currentWibDate = jakartaTime.toISOString().slice(0, 10);
 
   const slot12TotalMinutes = 12 * 60; // 720 min
+  const slot15TotalMinutes = 15 * 60; // 900 min
   const slot19TotalMinutes = 19 * 60; // 1140 min
 
-  let activeSlotTime: "12:00" | "19:00" | null = null;
+  let activeSlotTime: "12:00" | "15:00" | "19:00" | null = null;
   let minutesIntoWindow = 0;
 
   // Check 12:00 WIB slot
@@ -41,6 +42,14 @@ export function evaluatePublicationSlot(
   ) {
     activeSlotTime = "12:00";
     minutesIntoWindow = currentTotalMinutes - slot12TotalMinutes;
+  }
+  // Check 15:00 WIB slot
+  else if (
+    currentTotalMinutes >= slot15TotalMinutes &&
+    currentTotalMinutes <= slot15TotalMinutes + catchupWindowMinutes
+  ) {
+    activeSlotTime = "15:00";
+    minutesIntoWindow = currentTotalMinutes - slot15TotalMinutes;
   }
   // Check 19:00 WIB slot
   else if (
@@ -57,6 +66,9 @@ export function evaluatePublicationSlot(
 
   if (currentTotalMinutes < slot12TotalMinutes) {
     nextSlotTime = "12:00";
+    nextSlotDate = currentWibDate;
+  } else if (currentTotalMinutes < slot15TotalMinutes) {
+    nextSlotTime = "15:00";
     nextSlotDate = currentWibDate;
   } else if (currentTotalMinutes < slot19TotalMinutes) {
     nextSlotTime = "19:00";
@@ -81,13 +93,13 @@ export function evaluatePublicationSlot(
 /**
  * Atomically reserves a publication slot for a batch and submission.
  * Enforces:
- * 1. Exactly 1 batch per WIB slot ('12:00' or '19:00').
- * 2. Maximum 2 publication batches per WIB calendar day.
+ * 1. Exactly 1 batch per WIB slot ('12:00', '15:00', or '19:00').
+ * 2. Maximum 3 publication batches per WIB calendar day.
  * 3. A submission can only be reserved in one slot.
  */
 export async function reservePublicationSlot(params: {
   wibDate: string;
-  slotTime: "12:00" | "19:00";
+  slotTime: "12:00" | "15:00" | "19:00";
   batchId: string;
   submissionId: string;
 }): Promise<{ success: boolean; error?: string }> {

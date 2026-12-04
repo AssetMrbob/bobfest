@@ -157,7 +157,7 @@ export function AutomationControlsClient({ initialData }: Props) {
               Phase 08: Publishing Scheduler & Background Automation
             </h2>
             <p className="text-xs text-[#737373]">
-              Serverless worker coordination, atomic slots (12:00 & 19:00 WIB), and health monitoring.
+              Serverless worker coordination, atomic slots (12:00, 15:00 & 19:00 WIB), and health monitoring.
             </p>
           </div>
         </div>

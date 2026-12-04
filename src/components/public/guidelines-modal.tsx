@@ -50,7 +50,7 @@ export function GuidelinesModal({
           <div>
             <h3 className="font-semibold text-[#171717] mb-1">5. Multi-Platform Publishing</h3>
             <p className="text-[#737373]">
-              Approved submissions may be published publicly to Instagram (@kampunginggrisfess) and Threads (@kampunginggrisfess). Curated daily at 12:00 & 19:00 WIB.
+              Approved submissions may be published publicly to Instagram (@kampunginggrisfess) and Threads (@kampunginggrisfess). Curated daily at 12:00, 15:00 & 19:00 WIB.
             </p>
           </div>
         </div>

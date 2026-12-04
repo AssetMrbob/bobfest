@@ -13,6 +13,8 @@ import {
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { processSubmissionModeration } from "@/lib/gemini/moderation-worker";
+import { generateTrackingToken, hashTrackingToken } from "@/lib/security/tracking-token";
+import { estimatePublicationSchedule } from "@/lib/publishing/queue-estimator";
 
 export async function POST(request: NextRequest) {
   try {
@@ -180,19 +182,42 @@ export async function POST(request: NextRequest) {
     }
 
     const publicCode = generatePublicCode();
+    const rawTrackingToken = generateTrackingToken();
+    const trackingTokenHash = hashTrackingToken(rawTrackingToken);
 
-    // 9. Real Database Insertion
-    const { data: inserted, error: dbError } = await supabase
+    // 9. Real Database Insertion (with tracking_token_hash and backward-compatible fallback)
+    const insertPayload = {
+      public_code: publicCode,
+      recipient: normalizedRecipient || null,
+      message: firstSlideNormalized,
+      status: "pending" as const,
+      moderation_status: "unreviewed",
+      tracking_token_hash: trackingTokenHash,
+    };
+
+    let { data: inserted, error: dbError } = await supabase
       .from("submissions")
-      .insert({
+      .insert(insertPayload)
+      .select("id, public_code, created_at")
+      .single();
+
+    // Backward-compatible fallback if database migration has not been executed yet
+    if (dbError && dbError.message && dbError.message.includes("tracking_token_hash")) {
+      const fallbackPayload = {
         public_code: publicCode,
         recipient: normalizedRecipient || null,
         message: firstSlideNormalized,
-        status: "pending",
+        status: "pending" as const,
         moderation_status: "unreviewed",
-      })
-      .select("id, public_code, created_at")
-      .single();
+      };
+      const fallback = await supabase
+        .from("submissions")
+        .insert(fallbackPayload)
+        .select("id, public_code, created_at")
+        .single();
+      inserted = fallback.data;
+      dbError = fallback.error;
+    }
 
     if (dbError || !inserted) {
       console.error("Database submission error:", dbError);
@@ -296,11 +321,34 @@ export async function POST(request: NextRequest) {
       console.error("Non-fatal background moderation trigger error:", modErr);
     }
 
+    // 13. Compute Initial Queue Estimate (Read-Only)
+    let estimatedSchedule: {
+      wibDate: string;
+      slotTime: string;
+      formattedWib: string;
+      isConfirmed: boolean;
+    } | null = null;
+
+    try {
+      const estimate = await estimatePublicationSchedule(inserted.id);
+      estimatedSchedule = {
+        wibDate: estimate.wibDate,
+        slotTime: estimate.slotTime,
+        formattedWib: estimate.formattedScheduleWIB,
+        isConfirmed: estimate.isConfirmed,
+      };
+    } catch (estErr) {
+      console.warn("Non-fatal queue estimate notice:", estErr);
+    }
+
     return NextResponse.json({
       success: true,
       publicCode: inserted.public_code,
+      trackingToken: rawTrackingToken,
       status: "pending",
-      message: "Your message is awaiting moderation.",
+      moderationStatus: "unreviewed",
+      estimatedSchedule,
+      message: "Fess berhasil dikirim!",
     });
   } catch (err) {
     console.error("Unexpected submission error:", err);
