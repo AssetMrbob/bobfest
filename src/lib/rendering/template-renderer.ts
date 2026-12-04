@@ -323,8 +323,11 @@ export async function renderFeedSlideJpeg(options: RenderSlideOptions): Promise<
 
   // 3. Optional transparent foreground overlay
   let overlayBuf = options.overlayBuffer;
-  if (!overlayBuf && template.overlay_storage_path) {
-    overlayBuf = (await downloadStorageAsset(template.overlay_storage_path)) || undefined;
+  const overlayPath =
+    template.overlay_storage_path ||
+    (template.layout_config as { overlay_storage_path?: string | null })?.overlay_storage_path;
+  if (!overlayBuf && overlayPath) {
+    overlayBuf = (await downloadStorageAsset(overlayPath)) || undefined;
   }
   if (overlayBuf) {
     const resizedOverlay = await sharp(overlayBuf)
@@ -412,8 +415,11 @@ export async function renderCompanionStoryJpeg(
 
   // Optional story foreground overlay
   let storyOverlayBuf = overlayBuffer;
-  if (!storyOverlayBuf && storyTemplate?.overlay_storage_path) {
-    storyOverlayBuf = (await downloadStorageAsset(storyTemplate.overlay_storage_path)) || undefined;
+  const storyOverlayPath =
+    storyTemplate?.overlay_storage_path ||
+    (storyTemplate?.layout_config as { overlay_storage_path?: string | null } | undefined)?.overlay_storage_path;
+  if (!storyOverlayBuf && storyOverlayPath) {
+    storyOverlayBuf = (await downloadStorageAsset(storyOverlayPath)) || undefined;
   }
   if (storyOverlayBuf) {
     const resizedOverlay = await sharp(storyOverlayBuf)

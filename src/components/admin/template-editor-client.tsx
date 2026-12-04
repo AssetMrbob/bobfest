@@ -26,10 +26,13 @@ import {
   CheckCircle2,
   Move,
   Layers3,
+  X,
 } from "lucide-react";
 import {
   saveCustomTemplate,
-  uploadTemplateAsset,
+  verifyAndFinalizeTemplateAsset,
+  deleteTemplateAsset,
+  getTemplateAssetPreviewUrls,
   renderUnifiedPreview,
 } from "@/app/admin/template-actions";
 
@@ -174,6 +177,25 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
   const [isSaving, setIsSaving] = React.useState<boolean>(false);
   const [saveStatus, setSaveStatus] = React.useState<string | null>(null);
   const [isUploading, setIsUploading] = React.useState<boolean>(false);
+  const [uploadProgress, setUploadProgress] = React.useState<number>(0);
+  const [uploadingAssetType, setUploadingAssetType] = React.useState<"background" | "overlay" | "font" | null>(null);
+  const [backgroundPreviewUrl, setBackgroundPreviewUrl] = React.useState<string | null>(null);
+  const [overlayPreviewUrl, setOverlayPreviewUrl] = React.useState<string | null>(null);
+  const [assetMeta, setAssetMeta] = React.useState<
+    Record<"background" | "overlay" | "font", { name: string; sizeBytes?: number } | null>
+  >({
+    background: null,
+    overlay: null,
+    font: null,
+  });
+  const [toast, setToast] = React.useState<{ type: "success" | "error"; message: string } | null>(null);
+
+  const showToast = React.useCallback((type: "success" | "error", message: string) => {
+    setToast({ type, message });
+    setTimeout(() => {
+      setToast((prev) => (prev?.message === message ? null : prev));
+    }, 4000);
+  }, []);
 
   // Canvas Zoom control
   const [zoomLevel, setZoomLevel] = React.useState<number>(0.26);
@@ -370,37 +392,177 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
     }
   };
 
-  // Upload Asset handler (background, overlay, font)
+  React.useEffect(() => {
+    let active = true;
+    const bgPath = currentTemplate.background_storage_path || null;
+    const ovPath = currentTemplate.overlay_storage_path || null;
+    if (!bgPath && !ovPath) {
+      return;
+    }
+    getTemplateAssetPreviewUrls({ backgroundPath: bgPath, overlayPath: ovPath })
+      .then((res) => {
+        if (!active) return;
+        setBackgroundPreviewUrl(res.backgroundUrl);
+        setOverlayPreviewUrl(res.overlayUrl);
+      })
+      .catch(() => {
+        // Non-fatal
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentTemplate.id, currentTemplate.background_storage_path, currentTemplate.overlay_storage_path]);
+
+  const formatFileSize = (bytes?: number) => {
+    if (!bytes) return "";
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  };
+
+  const uploadBinaryWithProgress = (
+    signedUrl: string,
+    file: File,
+    onProgress: (pct: number) => void
+  ): Promise<void> => {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", signedUrl, true);
+      xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) {
+          onProgress(Math.min(95, Math.max(10, Math.round((ev.loaded / ev.total) * 90))));
+        }
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          onProgress(95);
+          resolve();
+        } else {
+          reject(new Error(`Storage upload failed (${xhr.status})`));
+        }
+      };
+      xhr.onerror = () => reject(new Error("Network error during storage upload"));
+      xhr.send(file);
+    });
+  };
+
+  // Direct-to-Supabase Storage Signed URL Upload Handler (supports up to 10 MB)
   const handleUploadAsset = async (
     e: React.ChangeEvent<HTMLInputElement>,
     assetType: "background" | "overlay" | "font"
   ) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
 
+    if (file.size <= 0) {
+      showToast("error", "Gagal mengunggah file. Coba lagi.");
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      showToast("error", "Ukuran file maksimal 10 MB.");
+      return;
+    }
+
     setIsUploading(true);
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("assetType", assetType);
+    setUploadingAssetType(assetType);
+    setUploadProgress(5);
+
+    let uploadedStoragePath: string | null = null;
 
     try {
-      const res = await uploadTemplateAsset(fd);
-      if (res.success && res.storagePath) {
-        if (assetType === "background") {
-          updateField("background_storage_path", res.storagePath);
-        } else if (assetType === "overlay") {
-          updateField("overlay_storage_path", res.storagePath);
-        } else if (assetType === "font") {
-          updateField("font_file_path", res.storagePath);
-          updateField("font_family", file.name.replace(/\.[^/.]+$/, ""));
-        }
-      } else {
-        alert(res.error || "Upload failed");
+      // 1. Request signed upload URL (small JSON request, never sends binary through Server Action)
+      const urlRes = await fetch("/api/admin/templates/upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          assetType,
+          fileName: file.name,
+          mimeType: file.type || "",
+          sizeBytes: file.size,
+        }),
+      });
+
+      const urlData = await urlRes.json().catch(() => null);
+      if (!urlRes.ok || !urlData?.success || !urlData.signedUrl || !urlData.path) {
+        showToast("error", urlData?.error || "Gagal mengunggah file. Coba lagi.");
+        return;
       }
-    } catch (err) {
-      alert((err as Error).message);
+
+      uploadedStoragePath = urlData.path;
+      setUploadProgress(15);
+
+      // 2. Direct upload to Supabase Storage with real-time progress
+      await uploadBinaryWithProgress(urlData.signedUrl, file, setUploadProgress);
+
+      // 3. Server-side verification & signed preview URL generation
+      const verifyRes = await verifyAndFinalizeTemplateAsset({
+        storagePath: urlData.path,
+        assetType,
+      });
+
+      if (!verifyRes.success || !verifyRes.storagePath) {
+        if (uploadedStoragePath) {
+          await deleteTemplateAsset(uploadedStoragePath).catch(() => {});
+        }
+        showToast("error", verifyRes.error || "Gagal mengunggah file. Coba lagi.");
+        return;
+      }
+
+      setUploadProgress(100);
+      setAssetMeta((prev) => ({
+        ...prev,
+        [assetType]: { name: file.name, sizeBytes: verifyRes.sizeBytes || file.size },
+      }));
+
+      if (assetType === "background") {
+        updateField("background_storage_path", verifyRes.storagePath);
+        if (verifyRes.signedPreviewUrl) setBackgroundPreviewUrl(verifyRes.signedPreviewUrl);
+      } else if (assetType === "overlay") {
+        updateField("overlay_storage_path", verifyRes.storagePath);
+        if (verifyRes.signedPreviewUrl) setOverlayPreviewUrl(verifyRes.signedPreviewUrl);
+      } else if (assetType === "font") {
+        updateField("font_file_path", verifyRes.storagePath);
+        updateField("font_family", file.name.replace(/\.[^/.]+$/, ""));
+      }
+
+      showToast("success", "File berhasil diunggah.");
+    } catch {
+      if (uploadedStoragePath) {
+        await deleteTemplateAsset(uploadedStoragePath).catch(() => {});
+      }
+      showToast("error", "Gagal mengunggah file. Coba lagi.");
     } finally {
       setIsUploading(false);
+      setUploadingAssetType(null);
+      setUploadProgress(0);
+    }
+  };
+
+  const handleRemoveAsset = async (assetType: "background" | "overlay" | "font") => {
+    const existingPath =
+      assetType === "background"
+        ? currentTemplate.background_storage_path
+        : assetType === "overlay"
+        ? currentTemplate.overlay_storage_path
+        : currentTemplate.font_file_path;
+
+    if (assetType === "background") {
+      updateField("background_storage_path", null);
+      setBackgroundPreviewUrl(null);
+    } else if (assetType === "overlay") {
+      updateField("overlay_storage_path", null);
+      setOverlayPreviewUrl(null);
+    } else if (assetType === "font") {
+      updateField("font_file_path", null);
+      updateField("font_family", "Geist");
+    }
+
+    setAssetMeta((prev) => ({ ...prev, [assetType]: null }));
+
+    if (existingPath) {
+      await deleteTemplateAsset(existingPath).catch(() => {});
     }
   };
 
@@ -601,6 +763,34 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
           </Button>
         </div>
       </div>
+
+      {toast && (
+        <div
+          role="status"
+          className={`p-3 rounded-lg text-xs font-medium flex items-center justify-between gap-2 ${
+            toast.type === "success"
+              ? "bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]"
+              : "bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]"
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {toast.type === "success" ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            )}
+            <span>{toast.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="p-0.5 rounded hover:bg-black/5 cursor-pointer"
+            aria-label="Close notification"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {saveStatus && (
         <div
@@ -823,17 +1013,43 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
               </div>
 
               <div>
-                <label className="text-[11px] text-[#737373] block mb-1">Upload TTF/OTF</label>
-                <label className="flex items-center justify-center gap-1.5 h-8 px-2 bg-[#F3F4F6] border border-[#E5E7EB] rounded cursor-pointer hover:bg-[#E5E7EB] text-[11px]">
-                  <Upload className="w-3 h-3 text-[#2563EB]" />
-                  <span>{isUploading ? "Uploading..." : "Custom Font"}</span>
-                  <input
-                    type="file"
-                    accept=".ttf,.otf"
-                    className="hidden"
-                    onChange={(e) => handleUploadAsset(e, "font")}
-                  />
-                </label>
+                <label className="text-[11px] text-[#737373] block mb-1">Upload TTF/OTF (Max 10MB)</label>
+                <div className="flex items-center gap-1">
+                  <label className="flex-1 flex items-center justify-center gap-1.5 h-8 px-2 bg-[#F3F4F6] border border-[#E5E7EB] rounded cursor-pointer hover:bg-[#E5E7EB] text-[11px]">
+                    <Upload className="w-3 h-3 text-[#2563EB]" />
+                    <span>
+                      {isUploading && uploadingAssetType === "font"
+                        ? `${uploadProgress}%`
+                        : currentTemplate.font_file_path
+                        ? "Replace Font"
+                        : "Custom Font"}
+                    </span>
+                    <input
+                      type="file"
+                      accept=".ttf,.otf"
+                      className="hidden"
+                      disabled={isUploading}
+                      onChange={(e) => handleUploadAsset(e, "font")}
+                    />
+                  </label>
+                  {currentTemplate.font_file_path && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAsset("font")}
+                      disabled={isUploading}
+                      className="h-8 w-8 flex items-center justify-center rounded border border-[#E5E7EB] text-[#737373] hover:text-[#DC2626] hover:bg-[#FEF2F2] cursor-pointer"
+                      title="Remove Custom Font"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+                {currentTemplate.font_file_path && (
+                  <span className="text-[9px] text-[#059669] font-mono block mt-1 truncate">
+                    {assetMeta.font?.name || currentTemplate.font_file_path.split("/").pop()}
+                    {assetMeta.font?.sizeBytes ? ` (${formatFileSize(assetMeta.font.sizeBytes)})` : ""}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -929,43 +1145,99 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-[11px] text-[#737373] block mb-1">Background Image</label>
-                <label className="flex items-center justify-center gap-1.5 h-8 px-2 bg-[#F3F4F6] border border-[#E5E7EB] rounded cursor-pointer hover:bg-[#E5E7EB] text-[11px]">
-                  <Upload className="w-3 h-3 text-[#2563EB]" />
-                  <span>Upload BG</span>
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg"
-                    className="hidden"
-                    onChange={(e) => handleUploadAsset(e, "background")}
-                  />
-                </label>
+                <label className="text-[11px] text-[#737373] block mb-1">Background (Max 10MB)</label>
+                <div className="flex items-center gap-1">
+                  <label className="flex-1 flex items-center justify-center gap-1.5 h-8 px-2 bg-[#F3F4F6] border border-[#E5E7EB] rounded cursor-pointer hover:bg-[#E5E7EB] text-[11px]">
+                    <Upload className="w-3 h-3 text-[#2563EB]" />
+                    <span>
+                      {isUploading && uploadingAssetType === "background"
+                        ? `${uploadProgress}%`
+                        : currentTemplate.background_storage_path
+                        ? "Replace BG"
+                        : "Upload BG"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg"
+                      className="hidden"
+                      disabled={isUploading}
+                      onChange={(e) => handleUploadAsset(e, "background")}
+                    />
+                  </label>
+                  {currentTemplate.background_storage_path && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAsset("background")}
+                      disabled={isUploading}
+                      className="h-8 w-8 flex items-center justify-center rounded border border-[#E5E7EB] text-[#737373] hover:text-[#DC2626] hover:bg-[#FEF2F2] cursor-pointer"
+                      title="Remove Background"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
                 {currentTemplate.background_storage_path && (
                   <span className="text-[9px] text-[#059669] font-mono block mt-1 truncate">
-                    Loaded: {currentTemplate.background_storage_path.split("/").pop()}
+                    {assetMeta.background?.name || currentTemplate.background_storage_path.split("/").pop()}
+                    {assetMeta.background?.sizeBytes ? ` (${formatFileSize(assetMeta.background.sizeBytes)})` : ""}
                   </span>
                 )}
               </div>
 
               <div>
-                <label className="text-[11px] text-[#737373] block mb-1">Transparent Overlay</label>
-                <label className="flex items-center justify-center gap-1.5 h-8 px-2 bg-[#F3F4F6] border border-[#E5E7EB] rounded cursor-pointer hover:bg-[#E5E7EB] text-[11px]">
-                  <Upload className="w-3 h-3 text-[#2563EB]" />
-                  <span>Upload PNG</span>
-                  <input
-                    type="file"
-                    accept="image/png"
-                    className="hidden"
-                    onChange={(e) => handleUploadAsset(e, "overlay")}
-                  />
-                </label>
+                <label className="text-[11px] text-[#737373] block mb-1">Overlay PNG (Max 10MB)</label>
+                <div className="flex items-center gap-1">
+                  <label className="flex-1 flex items-center justify-center gap-1.5 h-8 px-2 bg-[#F3F4F6] border border-[#E5E7EB] rounded cursor-pointer hover:bg-[#E5E7EB] text-[11px]">
+                    <Upload className="w-3 h-3 text-[#2563EB]" />
+                    <span>
+                      {isUploading && uploadingAssetType === "overlay"
+                        ? `${uploadProgress}%`
+                        : currentTemplate.overlay_storage_path
+                        ? "Replace PNG"
+                        : "Upload PNG"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/png"
+                      className="hidden"
+                      disabled={isUploading}
+                      onChange={(e) => handleUploadAsset(e, "overlay")}
+                    />
+                  </label>
+                  {currentTemplate.overlay_storage_path && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAsset("overlay")}
+                      disabled={isUploading}
+                      className="h-8 w-8 flex items-center justify-center rounded border border-[#E5E7EB] text-[#737373] hover:text-[#DC2626] hover:bg-[#FEF2F2] cursor-pointer"
+                      title="Remove Overlay"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
                 {currentTemplate.overlay_storage_path && (
                   <span className="text-[9px] text-[#059669] font-mono block mt-1 truncate">
-                    Loaded: {currentTemplate.overlay_storage_path.split("/").pop()}
+                    {assetMeta.overlay?.name || currentTemplate.overlay_storage_path.split("/").pop()}
+                    {assetMeta.overlay?.sizeBytes ? ` (${formatFileSize(assetMeta.overlay.sizeBytes)})` : ""}
                   </span>
                 )}
               </div>
             </div>
+
+            {isUploading && (
+              <div className="space-y-1 pt-1">
+                <div className="w-full h-1.5 bg-[#E5E7EB] rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-[#2563EB] transition-all duration-150"
+                    style={{ width: `${uploadProgress}%` }}
+                  />
+                </div>
+                <p className="text-[10px] text-[#737373] text-right">
+                  Mengunggah aset ({uploadProgress}%)...
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
@@ -1079,10 +1351,23 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
               >
                 {/* 1. Background Layer */}
                 <div className="absolute inset-0 bg-[#FFFFFF]">
-                  {currentTemplate.background_storage_path && (
-                    <div className="absolute inset-0 bg-cover bg-center opacity-90" />
+                  {currentTemplate.background_storage_path && backgroundPreviewUrl && (
+                    <img
+                      src={backgroundPreviewUrl}
+                      alt="Template background preview"
+                      className="w-full h-full object-cover pointer-events-none"
+                    />
                   )}
                 </div>
+
+                {/* 1b. Transparent Overlay Layer */}
+                {currentTemplate.overlay_storage_path && overlayPreviewUrl && (
+                  <img
+                    src={overlayPreviewUrl}
+                    alt="Template overlay preview"
+                    className="absolute inset-0 w-full h-full object-cover pointer-events-none z-10"
+                  />
+                )}
 
                 {/* 2. Media Area (photo_feed or Story) */}
                 {currentTemplate.layout_config.media_box &&

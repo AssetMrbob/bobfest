@@ -12,15 +12,39 @@ import {
 } from "@/lib/rendering/template-renderer";
 import { generateAndPersistPublicationAssets } from "@/lib/rendering/publication-asset-generator";
 
+const MAX_TEMPLATE_ASSET_BYTES = 10 * 1024 * 1024; // 10 MB
+
+const EXPECTED_FOLDER_BY_TYPE: Record<"background" | "overlay" | "font", string> = {
+  background: "backgrounds/",
+  overlay: "overlays/",
+  font: "fonts/",
+};
+
+function isValidTemplateStoragePath(
+  storagePath: string,
+  assetType?: "background" | "overlay" | "font"
+): boolean {
+  if (!storagePath || typeof storagePath !== "string" || storagePath.includes("..")) {
+    return false;
+  }
+  if (assetType) {
+    return storagePath.startsWith(EXPECTED_FOLDER_BY_TYPE[assetType]);
+  }
+  return Object.values(EXPECTED_FOLDER_BY_TYPE).some((prefix) => storagePath.startsWith(prefix));
+}
+
 /**
- * Uploads a custom template asset:
- * - background: JPEG/PNG image (1080x1350 for Feed, 1080x1920 for Story)
- * - overlay: Transparent PNG image
- * - font: Licensed TTF/OTF font file
+ * Verifies a direct-to-storage uploaded template asset in `bobfess-templates`.
+ * Validates ownership, file existence, and <= 10 MB size ceiling server-side.
  */
-export async function uploadTemplateAsset(formData: FormData): Promise<{
+export async function verifyAndFinalizeTemplateAsset(params: {
+  storagePath: string;
+  assetType: "background" | "overlay" | "font";
+}): Promise<{
   success: boolean;
   storagePath?: string;
+  sizeBytes?: number;
+  signedPreviewUrl?: string;
   error?: string;
 }> {
   await assertAdminSession();
@@ -30,39 +54,111 @@ export async function uploadTemplateAsset(formData: FormData): Promise<{
   } = await supabaseUser.auth.getUser();
   if (!user) return { success: false, error: "Unauthorized. Admin session required." };
 
-  const file = formData.get("file") as File;
-  const assetType = formData.get("assetType") as "background" | "overlay" | "font";
+  const adminClient = createAdminSupabaseClient();
+  const { data: profile } = await adminClient
+    .from("admin_profiles")
+    .select("role")
+    .eq("user_id", user.id)
+    .maybeSingle();
 
-  if (!file || file.size <= 0) {
-    return { success: false, error: "No valid file uploaded." };
+  if (profile?.role !== "admin") {
+    return { success: false, error: "Forbidden. Admin role required." };
   }
 
-  // Validate file size: max 10MB
-  if (file.size > 10 * 1024 * 1024) {
-    return { success: false, error: "File exceeds 10MB limit." };
+  const { storagePath, assetType } = params;
+  if (!isValidTemplateStoragePath(storagePath, assetType)) {
+    return { success: false, error: "Path aset tidak valid." };
+  }
+
+  const folder = storagePath.split("/").slice(0, -1).join("/");
+  const fileName = storagePath.split("/").pop();
+
+  const { data: objects, error: listErr } = await adminClient.storage
+    .from("bobfess-templates")
+    .list(folder, { search: fileName });
+
+  const targetFile = objects?.find((o) => o.name === fileName) || objects?.[0];
+  const actualBytes = targetFile?.metadata?.size as number | undefined;
+
+  if (listErr || !targetFile || !actualBytes || actualBytes <= 0) {
+    return { success: false, error: "File tidak ditemukan di penyimpanan." };
+  }
+
+  if (actualBytes > MAX_TEMPLATE_ASSET_BYTES) {
+    await adminClient.storage.from("bobfess-templates").remove([storagePath]);
+    return { success: false, error: "Ukuran file maksimal 10 MB." };
+  }
+
+  let signedPreviewUrl: string | undefined;
+  if (assetType === "background" || assetType === "overlay") {
+    const { data: signed } = await adminClient.storage
+      .from("bobfess-templates")
+      .createSignedUrl(storagePath, 3600);
+    signedPreviewUrl = signed?.signedUrl;
+  }
+
+  return {
+    success: true,
+    storagePath,
+    sizeBytes: actualBytes,
+    signedPreviewUrl,
+  };
+}
+
+/**
+ * Safely deletes an abandoned, replaced, or removed template asset from `bobfess-templates`.
+ */
+export async function deleteTemplateAsset(storagePath: string): Promise<{
+  success: boolean;
+  error?: string;
+}> {
+  await assertAdminSession();
+  if (!isValidTemplateStoragePath(storagePath)) {
+    return { success: false, error: "Invalid template asset path." };
   }
 
   const adminClient = createAdminSupabaseClient();
-  const arrayBuffer = await file.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
-
-  const timestamp = Date.now();
-  const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, "_");
-  const folder = assetType === "font" ? "fonts" : assetType === "overlay" ? "overlays" : "backgrounds";
-  const storagePath = `${folder}/${timestamp}_${safeName}`;
-
-  const { error: uploadErr } = await adminClient.storage
+  const { error } = await adminClient.storage
     .from("bobfess-templates")
-    .upload(storagePath, buffer, {
-      contentType: file.type || "application/octet-stream",
-      upsert: false,
-    });
+    .remove([storagePath]);
 
-  if (uploadErr) {
-    return { success: false, error: uploadErr.message };
+  if (error) {
+    return { success: false, error: error.message };
+  }
+  return { success: true };
+}
+
+/**
+ * Generates short-lived signed preview URLs for existing template assets.
+ */
+export async function getTemplateAssetPreviewUrls(params: {
+  backgroundPath?: string | null;
+  overlayPath?: string | null;
+}): Promise<{
+  backgroundUrl: string | null;
+  overlayUrl: string | null;
+}> {
+  await assertAdminSession();
+  const adminClient = createAdminSupabaseClient();
+
+  let backgroundUrl: string | null = null;
+  let overlayUrl: string | null = null;
+
+  if (params.backgroundPath && isValidTemplateStoragePath(params.backgroundPath, "background")) {
+    const { data } = await adminClient.storage
+      .from("bobfess-templates")
+      .createSignedUrl(params.backgroundPath, 3600);
+    backgroundUrl = data?.signedUrl || null;
   }
 
-  return { success: true, storagePath };
+  if (params.overlayPath && isValidTemplateStoragePath(params.overlayPath, "overlay")) {
+    const { data } = await adminClient.storage
+      .from("bobfess-templates")
+      .createSignedUrl(params.overlayPath, 3600);
+    overlayUrl = data?.signedUrl || null;
+  }
+
+  return { backgroundUrl, overlayUrl };
 }
 
 /**
@@ -91,6 +187,10 @@ export async function saveCustomTemplate(template: CustomTemplate): Promise<{
   }
 
   const isDefaultId = template.id.includes("default");
+  const persistedLayoutConfig = {
+    ...template.layout_config,
+    overlay_storage_path: template.overlay_storage_path ?? null,
+  };
 
   const { data, error } = await adminClient
     .from("templates")
@@ -108,7 +208,7 @@ export async function saveCustomTemplate(template: CustomTemplate): Promise<{
       line_height: template.line_height,
       letter_spacing: template.letter_spacing,
       vertical_align: template.vertical_align,
-      layout_config: template.layout_config as unknown as Json,
+      layout_config: persistedLayoutConfig as unknown as Json,
       is_active: template.is_active,
       version: template.version + 1,
       updated_at: new Date().toISOString(),
@@ -149,7 +249,15 @@ export async function getCustomTemplates(): Promise<{
     return { templates: [], error: error.message };
   }
 
-  return { templates: (data as unknown as CustomTemplate[]) || [] };
+  const mappedTemplates = ((data as unknown as CustomTemplate[]) || []).map((tpl) => {
+    const layoutObj = tpl.layout_config as unknown as { overlay_storage_path?: string | null };
+    return {
+      ...tpl,
+      overlay_storage_path: tpl.overlay_storage_path ?? layoutObj?.overlay_storage_path ?? null,
+    };
+  });
+
+  return { templates: mappedTemplates };
 }
 
 export interface RenderPreviewRequest {
