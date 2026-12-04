@@ -375,6 +375,8 @@ export async function getAdminSubmissions(params: {
   }
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Update submission status with persistent moderation log
  */
@@ -390,13 +392,21 @@ export async function moderateSubmission(
     return { error: "Service unavailable: Database connection is not configured." };
   }
 
+  if (!submissionId || !UUID_REGEX.test(submissionId)) {
+    return { error: "Invalid submission identifier." };
+  }
+
+  if (newStatus === "published" || newStatus === "publishing") {
+    return { error: "Cannot publish directly from moderation. Use publishing queue." };
+  }
+
   const supabase = createAdminSupabaseClient();
 
-  // Find existing record
+  // Find existing record strictly by database UUID
   const { data: existing, error: fetchErr } = await supabase
     .from("submissions")
     .select("id, status")
-    .or(`id.eq.${submissionId},public_code.eq.${submissionId}`)
+    .eq("id", submissionId)
     .single();
 
   if (fetchErr || !existing) {
@@ -404,6 +414,7 @@ export async function moderateSubmission(
   }
 
   const previousStatus = existing.status;
+  const nowIso = new Date().toISOString();
 
   // Update submission status
   const { error: updateErr } = await supabase
@@ -412,11 +423,41 @@ export async function moderateSubmission(
       status: newStatus,
       moderation_status: newStatus === "approved" ? "approved" : newStatus === "rejected" ? "rejected" : "reviewed",
       moderation_reason: reason || null,
+      updated_at: nowIso,
     })
     .eq("id", existing.id);
 
   if (updateErr) {
     return { error: "Failed to update submission status." };
+  }
+
+  // Cancel any pending AI moderation jobs so background AI cannot overwrite admin decision
+  await supabase
+    .from("queue_jobs")
+    .update({ status: "cancelled", updated_at: nowIso })
+    .eq("submission_id", existing.id)
+    .eq("job_type", "gemini_moderation")
+    .in("status", ["pending", "retry_pending", "claimed"]);
+
+  // If rejected, safely cancel any unpublished reservations/batches/deliveries
+  if (newStatus === "rejected") {
+    await Promise.all([
+      supabase
+        .from("publication_slots")
+        .update({ status: "cancelled" })
+        .eq("submission_id", existing.id)
+        .eq("status", "reserved"),
+      supabase
+        .from("publication_batches")
+        .update({ status: "cancelled" })
+        .eq("submission_id", existing.id)
+        .eq("status", "scheduled"),
+      supabase
+        .from("platform_deliveries")
+        .update({ status: "cancelled", updated_at: nowIso })
+        .eq("submission_id", existing.id)
+        .in("status", ["pending", "ready", "retry_pending"]),
+    ]);
   }
 
   // Create audit trail in moderation_logs
@@ -429,6 +470,7 @@ export async function moderateSubmission(
   });
 
   revalidatePath("/admin/inbox");
+  revalidatePath("/admin/queue");
   revalidatePath("/admin");
   return { success: true };
 }
@@ -630,23 +672,78 @@ export async function bulkModerateSubmissions(
     return { success: false, error: "Cannot publish directly from moderation. Use publishing queue." };
   }
 
-  // Update in batch
+  if (!ids || ids.length === 0 || ids.some((id) => !UUID_REGEX.test(id))) {
+    return { success: false, error: "Invalid submission identifier in selection." };
+  }
+
+  const nowIso = new Date().toISOString();
+
+  // Fetch existing statuses for audit trail
+  const { data: existingRows } = await adminClient
+    .from("submissions")
+    .select("id, status")
+    .in("id", ids);
+
+  // Update in batch strictly by database UUID
   const { error: updateError } = await adminClient
     .from("submissions")
     .update({
       status: newStatus,
-      moderation_status: newStatus === "approved" ? "approved" : newStatus === "rejected" ? "rejected" : "in_review",
+      moderation_status: newStatus === "approved" ? "approved" : newStatus === "rejected" ? "rejected" : "reviewed",
       moderation_reason: reason || null,
-      updated_at: new Date().toISOString(),
+      updated_at: nowIso,
     })
-    .in("public_code", ids);
+    .in("id", ids);
 
   if (updateError) {
     console.error("Bulk moderation error:", updateError);
     return { success: false, error: "Failed to update submissions." };
   }
 
-  // Write audit trail
+  // Cancel any pending AI moderation jobs
+  await adminClient
+    .from("queue_jobs")
+    .update({ status: "cancelled", updated_at: nowIso })
+    .in("submission_id", ids)
+    .eq("job_type", "gemini_moderation")
+    .in("status", ["pending", "retry_pending", "claimed"]);
+
+  // If rejected, safely cancel unpublished reservations/batches/deliveries
+  if (newStatus === "rejected") {
+    await Promise.all([
+      adminClient
+        .from("publication_slots")
+        .update({ status: "cancelled" })
+        .in("submission_id", ids)
+        .eq("status", "reserved"),
+      adminClient
+        .from("publication_batches")
+        .update({ status: "cancelled" })
+        .in("submission_id", ids)
+        .eq("status", "scheduled"),
+      adminClient
+        .from("platform_deliveries")
+        .update({ status: "cancelled", updated_at: nowIso })
+        .in("submission_id", ids)
+        .in("status", ["pending", "ready", "retry_pending"]),
+    ]);
+  }
+
+  // Write moderation_logs audit trail for each item
+  if (existingRows && existingRows.length > 0) {
+    await adminClient.from("moderation_logs").insert(
+      existingRows.map((row) => ({
+        submission_id: row.id,
+        previous_status: row.status,
+        new_status: newStatus,
+        moderation_reason: reason || null,
+        decision_source: "admin_bulk_ui",
+        admin_user_id: user.id,
+      }))
+    );
+  }
+
+  // Write system audit trail
   await adminClient.from("system_logs").insert({
     event_type: "bulk_moderation",
     severity: "info",
@@ -659,6 +756,7 @@ export async function bulkModerateSubmissions(
   });
 
   revalidatePath("/admin/inbox");
+  revalidatePath("/admin/queue");
   revalidatePath("/admin");
   return { success: true, count: ids.length };
 }
@@ -995,6 +1093,10 @@ export async function retrySubmissionModeration(submissionId: string) {
   const { data: { user } } = await supabaseUser.auth.getUser();
   if (!user) return { error: "Unauthorized" };
 
+  if (!submissionId || !UUID_REGEX.test(submissionId)) {
+    return { success: false, error: "Invalid submission identifier." };
+  }
+
   // Reset moderation_status to unreviewed and status to pending to allow re-evaluation
   const supabase = createAdminSupabaseClient();
   await supabase
@@ -1008,6 +1110,7 @@ export async function retrySubmissionModeration(submissionId: string) {
 
   const res = await processSubmissionModeration(submissionId);
   revalidatePath("/admin/inbox");
+  revalidatePath("/admin/queue");
   revalidatePath("/admin");
   return res;
 }

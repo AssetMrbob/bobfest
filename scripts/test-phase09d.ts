@@ -3,7 +3,8 @@ import path from "path";
 import { createAdminSupabaseClient } from "../src/lib/supabase/admin";
 import { estimatePublicationSchedule } from "../src/lib/publishing/queue-estimator";
 import { runBackgroundWorker } from "../src/lib/publishing/background-worker";
-import { TRACKING_STATUS_CONFIG } from "../src/lib/security/tracking-token";
+import { TRACKING_STATUS_CONFIG, resolveTrackingStatus } from "../src/lib/security/tracking-token";
+import { processSubmissionModeration } from "../src/lib/gemini/moderation-worker";
 
 async function runPhase09DTests() {
   console.log("=== PHASE 09D PERFORMANCE, SCHEDULER DRY-RUN FIX & SIMPLIFIED UX SUITE ===\n");
@@ -114,6 +115,69 @@ async function runPhase09DTests() {
     assert(TRACKING_STATUS_CONFIG.rejected.badgeLabel === "Belum bisa ditayangkan", "Tracking status label: Belum bisa ditayangkan");
     assert(TRACKING_STATUS_CONFIG.delayed.badgeLabel === "Jadwal tayang berubah", "Tracking status label: Jadwal tayang berubah");
     assert(!trackSrc.includes("steps.map"), "Tracking page removed multi-step timeline");
+  }
+
+  // 5. Admin Moderation Actions, UUID Integrity & Concurrent AI Guard
+  console.log("\n--- 5. ADMIN MODERATION ACTIONS & UUID INTEGRITY ---");
+  {
+    const actionsSrc = fs.readFileSync(path.join(process.cwd(), "src/app/admin/actions.ts"), "utf8");
+    const inboxSrc = fs.readFileSync(path.join(process.cwd(), "src/app/admin/inbox/inbox-client.tsx"), "utf8");
+
+    assert(!actionsSrc.includes('.or(`id.eq.${submissionId},public_code.eq.${submissionId}`)'), "moderateSubmission no longer passes public_code into UUID filter");
+    assert(actionsSrc.includes("UUID_REGEX.test(submissionId)"), "moderateSubmission & retrySubmissionModeration validate UUID format");
+    assert(actionsSrc.includes('.in("id", ids)'), "bulkModerateSubmissions updates strictly by database UUID");
+    assert(inboxSrc.includes("getDbId("), "InboxClient uses database UUID (rawId) for all moderation actions");
+    assert(!inboxSrc.includes("alert("), "InboxClient replaced native alert() with inline toast feedback");
+
+    // Live isolated DB test with synthetic TEST_MOD_ submission + instant cleanup
+    const supabase = createAdminSupabaseClient();
+    const testCode = `TEST_MOD_${Date.now().toString().slice(-6)}`;
+    const { data: subRow, error: insErr } = await supabase
+      .from("submissions")
+      .insert({
+        public_code: testCode,
+        message: "Synthetic isolated test submission for moderation verification.",
+        status: "pending",
+        moderation_status: "unreviewed",
+      })
+      .select("id, status")
+      .single();
+
+    assert(!insErr && Boolean(subRow?.id), "Isolated synthetic submission created in DB");
+
+    if (subRow?.id) {
+      try {
+        // Simulate admin rejecting by UUID
+        const { error: rejErr } = await supabase
+          .from("submissions")
+          .update({
+            status: "rejected",
+            moderation_status: "rejected",
+            moderation_reason: "Test rejection",
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", subRow.id);
+
+        assert(!rejErr, "Admin rejection persisted by UUID");
+
+        const trackAfterReject = resolveTrackingStatus({ submissionStatus: "rejected" });
+        assert(trackAfterReject === "rejected", "Tracking status updates immediately to rejected");
+
+        // Concurrent AI moderation must NOT overwrite admin decision
+        const aiRes = await processSubmissionModeration(subRow.id);
+        assert(aiRes.success === true, "Concurrent AI moderation exits idempotently without error");
+
+        const { data: verifyRow } = await supabase
+          .from("submissions")
+          .select("status, moderation_status")
+          .eq("id", subRow.id)
+          .single();
+
+        assert(verifyRow?.status === "rejected" && verifyRow?.moderation_status === "rejected", "Concurrent AI moderation did NOT overwrite admin rejection");
+      } finally {
+        await supabase.from("submissions").delete().eq("id", subRow.id);
+      }
+    }
   }
 
   console.log(`\n=== PHASE 09D TEST RESULTS: ${passed} PASSED, ${failed} FAILED ===`);

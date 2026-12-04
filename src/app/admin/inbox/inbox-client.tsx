@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { formatDateTime } from "@/lib/utils";
 import { SubmissionStatus } from "@/lib/supabase/types";
 import { Input } from "@/components/ui/input";
@@ -31,17 +32,46 @@ interface InboxClientProps {
   isConfigured: boolean;
 }
 
+function getDbId(item: AdminSubmissionItem): string {
+  return item.rawId || item.id;
+}
+
+const STATUS_TOAST_MESSAGE: Record<string, string> = {
+  approved: "Fess berhasil disetujui.",
+  rejected: "Fess berhasil ditolak.",
+  needs_review: "Fess ditandai perlu ditinjau.",
+  queued: "Fess berhasil dimasukkan ke antrean.",
+};
+
 export function InboxClient({ initialSubmissions, isConfigured }: InboxClientProps) {
+  const router = useRouter();
   const [submissions, setSubmissions] = React.useState<AdminSubmissionItem[]>(initialSubmissions);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<string>("all");
   const [selectedSubmission, setSelectedSubmission] = React.useState<AdminSubmissionItem | null>(null);
   const [moderationReason, setModerationReason] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const [confirmRejectId, setConfirmRejectId] = React.useState<string | null>(null);
+  const [confirmRejectTarget, setConfirmRejectTarget] = React.useState<{
+    dbId: string;
+    displayCode: string;
+  } | null>(null);
   const [activeMediaSignedUrl, setActiveMediaSignedUrl] = React.useState<string | null>(null);
   const [loadingMedia, setLoadingMedia] = React.useState(false);
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set());
+  const [toast, setToast] = React.useState<{ type: "success" | "error"; message: string } | null>(null);
+
+  const [prevInitial, setPrevInitial] = React.useState(initialSubmissions);
+  if (prevInitial !== initialSubmissions) {
+    setPrevInitial(initialSubmissions);
+    setSubmissions(initialSubmissions);
+  }
+
+  const showToast = React.useCallback((type: "success" | "error", message: string) => {
+    setToast({ type, message });
+    setTimeout(() => {
+      setToast((prev) => (prev?.message === message ? null : prev));
+    }, 4000);
+  }, []);
 
   // Trigger signed preview fetch when an item is selected
   const handleSelectSubmission = (item: AdminSubmissionItem) => {
@@ -79,63 +109,77 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
   });
 
   const handleModerate = async (
-    id: string,
+    dbId: string,
     newStatus: SubmissionStatus,
     reason?: string
   ) => {
     setIsSubmitting(true);
-    const result = await moderateSubmission(id, newStatus, reason);
+    try {
+      const result = await moderateSubmission(dbId, newStatus, reason);
 
-    if (result && "error" in result && result.error) {
-      alert(result.error);
-      setIsSubmitting(false);
-      return;
-    }
+      if (result && "error" in result && result.error) {
+        showToast("error", result.error || "Gagal memperbarui status. Coba lagi.");
+        return;
+      }
 
-    setSubmissions((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, status: newStatus, moderationNotes: reason || item.moderationNotes } : item
-      )
-    );
-
-    if (selectedSubmission?.id === id) {
-      setSelectedSubmission((prev) =>
-        prev ? { ...prev, status: newStatus, moderationNotes: reason || prev.moderationNotes } : null
+      setSubmissions((prev) =>
+        prev.map((item) =>
+          getDbId(item) === dbId
+            ? { ...item, status: newStatus, moderationNotes: reason || item.moderationNotes }
+            : item
+        )
       );
-    }
 
-    setIsSubmitting(false);
-    setConfirmRejectId(null);
-    setModerationReason("");
+      if (selectedSubmission && getDbId(selectedSubmission) === dbId) {
+        setSelectedSubmission((prev) =>
+          prev ? { ...prev, status: newStatus, moderationNotes: reason || prev.moderationNotes } : null
+        );
+      }
+
+      setConfirmRejectTarget(null);
+      setModerationReason("");
+      showToast("success", STATUS_TOAST_MESSAGE[newStatus] || "Status Fess berhasil diperbarui.");
+      router.refresh();
+    } catch {
+      showToast("error", "Gagal memperbarui status. Coba lagi.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleBulkModerate = async (newStatus: SubmissionStatus) => {
     if (selectedIds.size === 0) return;
     const ids = Array.from(selectedIds);
     setIsSubmitting(true);
-    const result = await bulkModerateSubmissions(ids, newStatus);
-    if (!result.success && result.error) {
-      alert(result.error);
-      setIsSubmitting(false);
-      return;
-    }
+    try {
+      const result = await bulkModerateSubmissions(ids, newStatus);
+      if (!result.success && result.error) {
+        showToast("error", result.error || "Gagal memperbarui status. Coba lagi.");
+        return;
+      }
 
-    setSubmissions((prev) =>
-      prev.map((item) =>
-        selectedIds.has(item.id) ? { ...item, status: newStatus } : item
-      )
-    );
-    setSelectedIds(new Set());
-    setIsSubmitting(false);
+      setSubmissions((prev) =>
+        prev.map((item) =>
+          selectedIds.has(getDbId(item)) ? { ...item, status: newStatus } : item
+        )
+      );
+      setSelectedIds(new Set());
+      showToast("success", `${ids.length} Fess berhasil diperbarui.`);
+      router.refresh();
+    } catch {
+      showToast("error", "Gagal memperbarui status. Coba lagi.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const toggleSelect = (id: string) => {
+  const toggleSelect = (dbId: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
+      if (next.has(dbId)) {
+        next.delete(dbId);
       } else {
-        next.add(id);
+        next.add(dbId);
       }
       return next;
     });
@@ -145,7 +189,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
     if (selectedIds.size === filteredSubmissions.length) {
       setSelectedIds(new Set());
     } else {
-      setSelectedIds(new Set(filteredSubmissions.map((s) => s.id)));
+      setSelectedIds(new Set(filteredSubmissions.map((s) => getDbId(s))));
     }
   };
 
@@ -170,6 +214,28 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
 
   return (
     <div className="space-y-4 sm:space-y-6">
+      {/* Inline Toast Feedback */}
+      {toast && (
+        <div
+          role="status"
+          className={`p-3.5 rounded-xl border text-xs font-medium flex items-center justify-between gap-2 ${
+            toast.type === "success"
+              ? "bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]"
+              : "bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]"
+          }`}
+        >
+          <span>{toast.message}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="p-1 rounded hover:bg-black/5 cursor-pointer"
+            aria-label="Close notification"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Configuration Status Notice */}
       {!isConfigured && (
         <div className="p-3.5 bg-[#FEFCE8] border border-[#FEF08A] rounded-xl text-xs text-[#854D0E] flex items-start gap-2.5">
@@ -199,9 +265,19 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
           <button
             onClick={async () => {
               setIsSubmitting(true);
-              await triggerModerationWorker(10);
-              setIsSubmitting(false);
-              window.location.reload();
+              try {
+                const res = await triggerModerationWorker(10);
+                if (res && "error" in res && res.error) {
+                  showToast("error", res.error);
+                } else {
+                  showToast("success", "Moderasi AI selesai dijalankan.");
+                  router.refresh();
+                }
+              } catch {
+                showToast("error", "Gagal menjalankan moderasi AI.");
+              } finally {
+                setIsSubmitting(false);
+              }
             }}
             disabled={isSubmitting}
             className="px-3 py-1.5 bg-[#EFF6FF] text-[#2563EB] hover:bg-[#DBEAFE] border border-[#BFDBFE] rounded-lg text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
@@ -319,21 +395,23 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
         <>
           {/* MOBILE LIST VIEW (Under 768px): Card based, no horizontal table scroll, 44px touch targets */}
           <div className="block md:hidden space-y-3">
-            {filteredSubmissions.map((sub) => (
+            {filteredSubmissions.map((sub) => {
+              const dbId = getDbId(sub);
+              return (
               <div
-                key={sub.id}
+                key={dbId}
                 className={`bg-[#FFFFFF] border rounded-xl p-4 space-y-3 transition-colors ${
-                  selectedIds.has(sub.id) ? "border-[#2563EB] ring-1 ring-[#2563EB]" : "border-[#E5E7EB]"
+                  selectedIds.has(dbId) ? "border-[#2563EB] ring-1 ring-[#2563EB]" : "border-[#E5E7EB]"
                 }`}
               >
                 {/* Card Top: Code + Status + Date */}
                 <div className="flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2">
                     <button
-                      onClick={() => toggleSelect(sub.id)}
+                      onClick={() => toggleSelect(dbId)}
                       className="p-1 -m-1 text-[#737373] hover:text-[#171717] cursor-pointer"
                     >
-                      {selectedIds.has(sub.id) ? (
+                      {selectedIds.has(dbId) ? (
                         <CheckSquare className="w-4 h-4 text-[#2563EB]" />
                       ) : (
                         <Square className="w-4 h-4 text-[#A3A3A3]" />
@@ -381,7 +459,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
 
                   <div className="flex items-center gap-1">
                     <button
-                      onClick={() => handleModerate(sub.id, "approved")}
+                      onClick={() => handleModerate(dbId, "approved")}
                       disabled={sub.status === "approved" || isSubmitting}
                       className="w-11 h-11 inline-flex items-center justify-center text-[#16A34A] bg-[#F0FDF4] hover:bg-[#DCFCE7] rounded-lg disabled:opacity-30 cursor-pointer touch-manipulation"
                       title="Approve"
@@ -390,7 +468,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                       <Check className="w-4 h-4" />
                     </button>
                     <button
-                      onClick={() => handleModerate(sub.id, "needs_review")}
+                      onClick={() => handleModerate(dbId, "needs_review")}
                       disabled={sub.status === "needs_review" || isSubmitting}
                       className="w-11 h-11 inline-flex items-center justify-center text-[#EA580C] bg-[#FFF7ED] hover:bg-[#FFEDD5] rounded-lg disabled:opacity-30 cursor-pointer touch-manipulation"
                       title="Mark Needs Review"
@@ -399,7 +477,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                       <HelpCircle className="w-4 h-4" />
                     </button>
                     <button
-                      onClick={() => handleModerate(sub.id, "queued")}
+                      onClick={() => handleModerate(dbId, "queued")}
                       disabled={sub.status === "queued" || isSubmitting}
                       className="w-11 h-11 inline-flex items-center justify-center text-[#2563EB] bg-[#EFF6FF] hover:bg-[#DBEAFE] rounded-lg disabled:opacity-30 cursor-pointer touch-manipulation"
                       title="Queue for publishing"
@@ -408,7 +486,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                       <Clock className="w-4 h-4" />
                     </button>
                     <button
-                      onClick={() => setConfirmRejectId(sub.id)}
+                      onClick={() => setConfirmRejectTarget({ dbId, displayCode: sub.id })}
                       disabled={sub.status === "rejected" || isSubmitting}
                       className="w-11 h-11 inline-flex items-center justify-center text-[#DC2626] bg-[#FEF2F2] hover:bg-[#FEE2E2] rounded-lg disabled:opacity-30 cursor-pointer touch-manipulation"
                       title="Reject"
@@ -419,7 +497,8 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* DESKTOP TABLE VIEW (768px and up) */}
@@ -449,19 +528,21 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E5E7EB]">
-                  {filteredSubmissions.map((sub) => (
+                  {filteredSubmissions.map((sub) => {
+                    const dbId = getDbId(sub);
+                    return (
                     <tr
-                      key={sub.id}
+                      key={dbId}
                       className={`hover:bg-[#FAFAFA] transition-colors ${
-                        selectedIds.has(sub.id) ? "bg-[#F8FAFC]" : ""
+                        selectedIds.has(dbId) ? "bg-[#F8FAFC]" : ""
                       }`}
                     >
                       <td className="py-3 px-3 text-center">
                         <button
-                          onClick={() => toggleSelect(sub.id)}
+                          onClick={() => toggleSelect(dbId)}
                           className="cursor-pointer text-[#737373] hover:text-[#171717]"
                         >
-                          {selectedIds.has(sub.id) ? (
+                          {selectedIds.has(dbId) ? (
                             <CheckSquare className="w-4 h-4 text-[#2563EB]" />
                           ) : (
                             <Square className="w-4 h-4 text-[#A3A3A3]" />
@@ -493,7 +574,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                             <Eye className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={() => handleModerate(sub.id, "approved")}
+                            onClick={() => handleModerate(dbId, "approved")}
                             disabled={sub.status === "approved" || isSubmitting}
                             className="p-1.5 text-[#16A34A] hover:bg-[#F0FDF4] rounded disabled:opacity-30 cursor-pointer"
                             title="Approve"
@@ -501,7 +582,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                             <Check className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={() => handleModerate(sub.id, "needs_review")}
+                            onClick={() => handleModerate(dbId, "needs_review")}
                             disabled={sub.status === "needs_review" || isSubmitting}
                             className="p-1.5 text-[#EA580C] hover:bg-[#FFF7ED] rounded disabled:opacity-30 cursor-pointer"
                             title="Mark Needs Review"
@@ -509,7 +590,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                             <HelpCircle className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={() => handleModerate(sub.id, "queued")}
+                            onClick={() => handleModerate(dbId, "queued")}
                             disabled={sub.status === "queued" || isSubmitting}
                             className="p-1.5 text-[#2563EB] hover:bg-[#EFF6FF] rounded disabled:opacity-30 cursor-pointer"
                             title="Queue for publishing"
@@ -517,7 +598,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                             <Clock className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={() => setConfirmRejectId(sub.id)}
+                            onClick={() => setConfirmRejectTarget({ dbId, displayCode: sub.id })}
                             disabled={sub.status === "rejected" || isSubmitting}
                             className="p-1.5 text-[#DC2626] hover:bg-[#FEF2F2] rounded disabled:opacity-30 cursor-pointer"
                             title="Reject"
@@ -527,7 +608,8 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -536,11 +618,13 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
       )}
 
       {/* Confirmation Modal for Reject */}
-      {confirmRejectId && (
+      {confirmRejectTarget && (
         <Modal
           isOpen={true}
-          onClose={() => setConfirmRejectId(null)}
-          title="Confirm Rejection"
+          onClose={() => {
+            if (!isSubmitting) setConfirmRejectTarget(null);
+          }}
+          title={`Confirm Rejection (${confirmRejectTarget.displayCode})`}
           description="Are you sure you want to reject this submission? This action excludes it from publishing."
         >
           <div className="space-y-4 text-xs">
@@ -559,7 +643,8 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
               <Button
                 variant="outline"
                 size="md"
-                onClick={() => setConfirmRejectId(null)}
+                disabled={isSubmitting}
+                onClick={() => setConfirmRejectTarget(null)}
                 className="w-full sm:w-auto"
               >
                 Cancel
@@ -568,7 +653,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                 variant="destructive"
                 size="md"
                 isLoading={isSubmitting}
-                onClick={() => handleModerate(confirmRejectId, "rejected", moderationReason)}
+                onClick={() => handleModerate(confirmRejectTarget.dbId, "rejected", moderationReason)}
                 className="w-full sm:w-auto"
               >
                 Confirm Reject
@@ -657,11 +742,20 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                   size="md"
                   variant="outline"
                   onClick={async () => {
-                    if (selectedSubmission.rawId) {
-                      setIsSubmitting(true);
-                      await retrySubmissionModeration(selectedSubmission.rawId);
+                    const dbId = getDbId(selectedSubmission);
+                    setIsSubmitting(true);
+                    try {
+                      const res = await retrySubmissionModeration(dbId);
+                      if (res && "error" in res && res.error) {
+                        showToast("error", res.error);
+                      } else {
+                        showToast("success", "Evaluasi AI berhasil dijalankan.");
+                        router.refresh();
+                      }
+                    } catch {
+                      showToast("error", "Gagal menjalankan evaluasi AI.");
+                    } finally {
                       setIsSubmitting(false);
-                      window.location.reload();
                     }
                   }}
                   disabled={isSubmitting}
@@ -673,7 +767,13 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                 <Button
                   size="md"
                   variant="outline"
-                  onClick={() => setConfirmRejectId(selectedSubmission.id)}
+                  disabled={isSubmitting}
+                  onClick={() =>
+                    setConfirmRejectTarget({
+                      dbId: getDbId(selectedSubmission),
+                      displayCode: selectedSubmission.id,
+                    })
+                  }
                   className="w-full sm:w-auto text-xs"
                 >
                   Reject
@@ -681,7 +781,8 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                 <Button
                   size="md"
                   variant="primary"
-                  onClick={() => handleModerate(selectedSubmission.id, "approved")}
+                  disabled={isSubmitting}
+                  onClick={() => handleModerate(getDbId(selectedSubmission), "approved")}
                   className="w-full sm:w-auto text-xs"
                 >
                   Approve
