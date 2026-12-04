@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { Input } from "@/components/ui/input";
 import { Lock, ArrowLeft, AlertCircle, ShieldCheck } from "lucide-react";
 import { signInAdmin } from "@/app/admin/actions";
@@ -30,35 +31,35 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-[#FFFFFF] flex flex-col justify-center items-center px-4 py-8 sm:py-12 pb-[max(2rem,env(safe-area-inset-bottom))]">
+    <div className="liquid-bg-admin min-h-dvh flex flex-col justify-center items-center px-4 py-8 sm:py-12 pb-[max(2rem,env(safe-area-inset-bottom))]">
       <div className="w-full max-w-sm">
         {/* Brand */}
-        <div className="mb-6 text-center">
+        <div className="mb-6 text-center flex flex-col items-center">
           <Link
             href="/"
-            className="text-xl sm:text-2xl font-semibold tracking-tight text-[#171717] min-h-[44px] inline-flex items-center"
+            className="min-h-[44px] inline-flex items-center justify-center hover:opacity-90 transition-opacity"
           >
-            Kampung Inggris Fess<span className="text-[#2563EB]">.</span>
+            <BrandLogo size="lg" align="center" />
           </Link>
-          <p className="text-xs text-[#737373] mt-0.5">
+          <p className="text-xs font-medium text-[#52667D] mt-1.5">
             Admin & Moderation Portal · Managed by Mr.BOB
           </p>
         </div>
 
         {/* Security / Provisioning Notice */}
-        <div className="mb-4 p-3 bg-[#FAFAFA] border border-[#E5E7EB] rounded-lg text-xs text-[#737373] flex items-start gap-2">
+        <div className="mb-4 p-3.5 glass-panel rounded-2xl text-xs text-[#52667D] flex items-start gap-2.5">
           <ShieldCheck className="w-4 h-4 shrink-0 text-[#2563EB] mt-0.5" />
           <p className="leading-relaxed">
-            Secured via Supabase Auth. Public registration is disabled. Only pre-provisioned administrators in <code>admin_profiles</code> can authenticate.
+            Secured via Supabase Auth. Only pre-provisioned administrators in <code>admin_profiles</code> can authenticate.
           </p>
         </div>
 
         {error && (
           <div
             role="alert"
-            className="mb-4 p-3 bg-[#FEF2F2] border border-[#FEE2E2] rounded-lg text-xs text-[#991B1B] flex items-start gap-2"
+            className="mb-4 p-3.5 bg-red-500/15 border border-red-500/25 rounded-2xl text-xs font-medium text-red-700 flex items-start gap-2"
           >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#DC2626]" />
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
             <p className="flex-1 leading-relaxed">{error}</p>
           </div>
         )}
@@ -66,12 +67,12 @@ export default function AdminLoginPage() {
         {/* Login Form */}
         <form
           onSubmit={handleSubmit}
-          className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-5 sm:p-6 space-y-4"
+          className="glass-panel-strong rounded-[28px] p-5 sm:p-6 space-y-4"
         >
           <div>
             <label
               htmlFor="admin-email"
-              className="block text-xs font-medium text-[#171717] mb-1.5"
+              className="block text-xs font-semibold text-[#182637] mb-1.5"
             >
               Email Address
             </label>
@@ -80,7 +81,7 @@ export default function AdminLoginPage() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="h-11 sm:h-9 text-base sm:text-xs"
+              className="h-11 sm:h-10 text-base sm:text-xs"
               placeholder="admin@domain.com"
               required
               autoCapitalize="none"
@@ -91,7 +92,7 @@ export default function AdminLoginPage() {
           <div>
             <label
               htmlFor="admin-password"
-              className="block text-xs font-medium text-[#171717] mb-1.5"
+              className="block text-xs font-semibold text-[#182637] mb-1.5"
             >
               Password
             </label>
@@ -100,7 +101,7 @@ export default function AdminLoginPage() {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="h-11 sm:h-9 text-base sm:text-xs"
+              className="h-11 sm:h-10 text-base sm:text-xs"
               required
               autoComplete="current-password"
             />
@@ -112,7 +113,7 @@ export default function AdminLoginPage() {
               variant="primary"
               size="lg"
               isLoading={isLoading}
-              className="w-full text-sm font-medium h-12"
+              className="w-full text-sm font-semibold h-12"
             >
               <Lock className="w-4 h-4 mr-1.5" />
               Sign In to Dashboard

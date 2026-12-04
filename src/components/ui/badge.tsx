@@ -11,18 +11,18 @@ export function Badge({
   ...props
 }: BadgeProps) {
   const variantStyles = {
-    default: "bg-[#FAFAFA] text-[#171717] border border-[#E5E7EB]",
-    secondary: "bg-[#F4F4F5] text-[#737373]",
-    outline: "bg-transparent text-[#737373] border border-[#E5E7EB]",
-    success: "bg-[#F0FDF4] text-[#166534] border border-[#DCFCE7]",
-    warning: "bg-[#FEFCE8] text-[#854D0E] border border-[#FEF08A]",
-    destructive: "bg-[#FEF2F2] text-[#991B1B] border border-[#FEE2E2]",
+    default: "bg-white/70 text-[#182637] border border-white/80",
+    secondary: "bg-white/50 text-[#52667D] border border-white/60",
+    outline: "bg-transparent text-[#52667D] border border-[#52667D]/25",
+    success: "bg-emerald-500/12 text-emerald-700 border border-emerald-500/25",
+    warning: "bg-amber-500/12 text-amber-700 border border-amber-500/25",
+    destructive: "bg-red-500/12 text-red-700 border border-red-500/25",
   };
 
   return (
     <span
       className={cn(
-        "inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-md tracking-tight",
+        "inline-flex items-center px-2.5 py-0.5 text-xs font-semibold rounded-full tracking-tight",
         variantStyles[variant],
         className
       )}

@@ -189,11 +189,34 @@ type LayerKey =
   | "code_box"
   | "story_feed_box";
 
+const TEMPLATE_CATEGORY_ORDER: CustomTemplate["category"][] = [
+  "text_feed",
+  "photo_feed",
+  "story",
+];
+
+function buildInitialStudioTemplates(initialTemplates?: CustomTemplate[]): CustomTemplate[] {
+  if (!initialTemplates || initialTemplates.length === 0) {
+    return DEFAULT_TEMPLATES;
+  }
+
+  return TEMPLATE_CATEGORY_ORDER.map((category) => {
+    const candidates = initialTemplates.filter((t) => t.category === category);
+    if (candidates.length === 0) {
+      return DEFAULT_TEMPLATES.find((d) => d.category === category)!;
+    }
+    const activeMatch = candidates.find((t) => t.is_active);
+    return activeMatch || candidates[0];
+  });
+}
+
 export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) {
-  const [templates, setTemplates] = React.useState<CustomTemplate[]>(
-    initialTemplates && initialTemplates.length > 0 ? initialTemplates : DEFAULT_TEMPLATES
+  const [templates, setTemplates] = React.useState<CustomTemplate[]>(() =>
+    buildInitialStudioTemplates(initialTemplates)
   );
-  const [selectedId, setSelectedId] = React.useState<string>(templates[0].id);
+  const [selectedId, setSelectedId] = React.useState<string>(
+    () => buildInitialStudioTemplates(initialTemplates)[0].id
+  );
 
   // Active layer selection on canvas
   const [selectedLayer, setSelectedLayer] = React.useState<LayerKey | null>("message_box");
@@ -494,22 +517,51 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
   // Handle Save
   const handleSave = async () => {
     setIsSaving(true);
-    setSaveStatus(null);
+    setSaveStatus("Menyimpan...");
     try {
       const res = await saveCustomTemplate(currentTemplate);
-      if (res.success) {
-        setSaveStatus("Template saved successfully & snapshot created.");
-        setSavedBaseline(JSON.parse(JSON.stringify(templates)));
+      if (res.success && res.template) {
+        const savedTpl = res.template;
+        const updatedList = templates.map((t) =>
+          t.id === currentTemplate.id || t.category === savedTpl.category ? savedTpl : t
+        );
+        setTemplates(updatedList);
+        setSelectedId(savedTpl.id);
+        setSavedBaseline(JSON.parse(JSON.stringify(updatedList)));
+        setSaveStatus("Template berhasil disimpan.");
+        showToast("success", "Template berhasil disimpan.");
       } else {
-        setSaveStatus(`Failed to save: ${res.error}`);
+        const errMsg = res.error || "Gagal menyimpan. Coba lagi.";
+        setSaveStatus(errMsg);
+        showToast("error", errMsg);
       }
     } catch (err) {
-      setSaveStatus(`Error: ${(err as Error).message}`);
+      const errMsg = (err as Error).message || "Gagal menyimpan. Coba lagi.";
+      setSaveStatus(errMsg);
+      showToast("error", "Gagal menyimpan. Coba lagi.");
     } finally {
       setIsSaving(false);
       setTimeout(() => setSaveStatus(null), 4000);
     }
   };
+
+  const hasUnsavedChanges = React.useMemo(() => {
+    const baselineTpl = savedBaseline.find(
+      (b) => b.id === currentTemplate.id || b.category === currentTemplate.category
+    );
+    if (!baselineTpl) return true;
+    return JSON.stringify(currentTemplate) !== JSON.stringify(baselineTpl);
+  }, [currentTemplate, savedBaseline]);
+
+  React.useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!hasUnsavedChanges) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedChanges]);
 
   React.useEffect(() => {
     let active = true;
@@ -798,17 +850,17 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
   return (
     <div className="space-y-4">
       {/* Top Studio Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-[#E5E7EB]">
+      <div className="glass-panel rounded-3xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-lg font-bold tracking-tight text-[#171717]">
+            <h1 className="text-lg font-bold tracking-tight text-[#182637]">
               Template Studio WYSIWYG
             </h1>
-            <span className="text-[10px] bg-[#EFF6FF] text-[#2563EB] px-2 py-0.5 rounded font-mono font-semibold">
+            <span className="text-[10px] bg-[#2563EB]/12 text-[#2563EB] px-2.5 py-0.5 rounded-full font-mono font-semibold">
               Unified Server Engine
             </span>
           </div>
-          <p className="text-xs text-[#737373]">
+          <p className="text-xs font-medium text-[#52667D]">
             Canva-like visual layout editor dengan authoritative server-side JPEG rendering pipeline.
           </p>
         </div>
@@ -871,6 +923,12 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
             </button>
           </div>
 
+          {hasUnsavedChanges && (
+            <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-700 border border-amber-500/30">
+              Belum disimpan
+            </span>
+          )}
+
           <Button
             size="sm"
             variant="primary"
@@ -879,7 +937,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
             className="text-xs h-8"
           >
             <Save className="w-3.5 h-3.5 mr-1" />
-            {isSaving ? "Saving..." : "Save Template"}
+            {isSaving ? "Menyimpan..." : "Simpan Template"}
           </Button>
         </div>
       </div>
@@ -914,10 +972,12 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
 
       {saveStatus && (
         <div
-          className={`p-2.5 rounded-lg text-xs flex items-center gap-2 ${
-            saveStatus.includes("success")
-              ? "bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]"
-              : "bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]"
+          className={`p-3 rounded-2xl text-xs font-medium flex items-center gap-2 ${
+            saveStatus.includes("berhasil") || saveStatus.includes("success")
+              ? "bg-emerald-500/15 text-emerald-700 border border-emerald-500/25"
+              : saveStatus.includes("Menyimpan")
+              ? "bg-[#2563EB]/12 text-[#2563EB] border border-[#2563EB]/25"
+              : "bg-red-500/15 text-red-700 border border-red-500/25"
           }`}
         >
           {saveStatus.includes("success") ? (

@@ -26,19 +26,19 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const baseStyles =
-      "inline-flex items-center justify-center font-medium transition-colors focus-visible:outline-2 focus-visible:outline-[#2563EB] focus-visible:outline-offset-2 disabled:opacity-50 disabled:pointer-events-none select-none rounded-[10px] cursor-pointer touch-manipulation";
+      "inline-flex items-center justify-center font-semibold transition-all focus-visible:outline-2 focus-visible:outline-[#2563EB] focus-visible:outline-offset-2 disabled:opacity-50 disabled:pointer-events-none select-none rounded-full cursor-pointer touch-manipulation";
 
     const variantStyles = {
       primary:
-        "bg-[#2563EB] text-[#FFFFFF] hover:bg-[#1D4ED8] active:bg-[#1E40AF]",
+        "glass-btn-primary text-[#FFFFFF]",
       secondary:
-        "bg-[#FAFAFA] text-[#171717] border border-[#E5E7EB] hover:bg-[#F3F4F6] active:bg-[#E5E7EB]",
+        "bg-white/65 text-[#182637] border border-white/80 hover:bg-white/85 active:bg-white/95 shadow-xs",
       outline:
-        "bg-transparent text-[#171717] border border-[#E5E7EB] hover:bg-[#FAFAFA] active:bg-[#F3F4F6]",
+        "bg-white/40 text-[#182637] border border-white/75 hover:bg-white/70 active:bg-white/85",
       ghost:
-        "bg-transparent text-[#737373] hover:text-[#171717] hover:bg-[#FAFAFA]",
+        "bg-transparent text-[#52667D] hover:text-[#182637] hover:bg-white/50",
       destructive:
-        "bg-[#EF4444] text-[#FFFFFF] hover:bg-[#DC2626] active:bg-[#B91C1C]",
+        "bg-[#EF4444] text-[#FFFFFF] hover:bg-[#DC2626] active:bg-[#B91C1C] shadow-sm",
     };
 
     const sizeStyles = {

@@ -147,16 +147,16 @@ export function AutomationControlsClient({ initialData }: Props) {
   };
 
   return (
-    <div className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-5 space-y-5">
+    <div className="glass-panel-strong rounded-3xl p-5 space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E5E7EB]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/60">
         <div className="flex items-center gap-2">
           <Cpu className="w-5 h-5 text-[#2563EB]" />
           <div>
-            <h2 className="text-sm font-semibold text-[#171717]">
+            <h2 className="text-sm font-semibold text-[#182637]">
               Phase 08: Publishing Scheduler & Background Automation
             </h2>
-            <p className="text-xs text-[#737373]">
+            <p className="text-xs text-[#52667D]">
               Serverless worker coordination, atomic slots (12:00, 15:00 & 19:00 WIB), and health monitoring.
             </p>
           </div>
@@ -166,7 +166,7 @@ export function AutomationControlsClient({ initialData }: Props) {
             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${
               data.masterAutomationEnabled
                 ? "bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]"
-                : "bg-[#F3F4F6] text-[#4B5563] border border-[#E5E7EB]"
+                : "bg-[#F3F4F6] text-[#4B5563] border border-white/75"
             }`}
           >
             <span
@@ -198,13 +198,13 @@ export function AutomationControlsClient({ initialData }: Props) {
 
       {/* Grid: Health Telemetry & Controls */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-        <div className="p-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-lg space-y-1">
-          <div className="flex items-center justify-between text-[#737373]">
+        <div className="p-3 bg-[#F9FAFB] border border-white/75 rounded-lg space-y-1">
+          <div className="flex items-center justify-between text-[#52667D]">
             <span>Next Publication Slot</span>
             <Clock className="w-3.5 h-3.5 text-[#2563EB]" />
           </div>
-          <p className="text-sm font-semibold text-[#171717]">{data.nextSlotTime}</p>
-          <p className="text-[11px] text-[#737373]">
+          <p className="text-sm font-semibold text-[#182637]">{data.nextSlotTime}</p>
+          <p className="text-[11px] text-[#52667D]">
             {data.isPublicationWindow ? (
               <span className="text-[#059669] font-medium">Currently in slot window ({data.activeSlotTime} WIB)</span>
             ) : (
@@ -213,24 +213,24 @@ export function AutomationControlsClient({ initialData }: Props) {
           </p>
         </div>
 
-        <div className="p-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-lg space-y-1">
-          <div className="flex items-center justify-between text-[#737373]">
+        <div className="p-3 bg-[#F9FAFB] border border-white/75 rounded-lg space-y-1">
+          <div className="flex items-center justify-between text-[#52667D]">
             <span>Last Worker Run</span>
             <Activity className="w-3.5 h-3.5 text-[#2563EB]" />
           </div>
-          <p className="text-sm font-semibold text-[#171717]">
+          <p className="text-sm font-semibold text-[#182637]">
             {data.lastWorkerRunAt ? new Date(data.lastWorkerRunAt).toLocaleTimeString("id-ID") : "No recorded run"}
           </p>
-          <p className="text-[11px] text-[#737373]">Status: {data.lastWorkerStatus}</p>
+          <p className="text-[11px] text-[#52667D]">Status: {data.lastWorkerStatus}</p>
         </div>
 
-        <div className="p-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-lg space-y-1">
-          <div className="flex items-center justify-between text-[#737373]">
+        <div className="p-3 bg-[#F9FAFB] border border-white/75 rounded-lg space-y-1">
+          <div className="flex items-center justify-between text-[#52667D]">
             <span>Approved Queue</span>
             <Layers className="w-3.5 h-3.5 text-[#2563EB]" />
           </div>
-          <p className="text-sm font-semibold text-[#171717]">{data.approvedQueueCount} Menfess</p>
-          <p className="text-[11px] text-[#737373]">
+          <p className="text-sm font-semibold text-[#182637]">{data.approvedQueueCount} Menfess</p>
+          <p className="text-[11px] text-[#52667D]">
             {data.retryDeliveriesCount > 0 ? (
               <span className="text-[#D97706]">{data.retryDeliveriesCount} retries pending</span>
             ) : (
@@ -239,22 +239,22 @@ export function AutomationControlsClient({ initialData }: Props) {
           </p>
         </div>
 
-        <div className="p-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-lg space-y-1">
-          <div className="flex items-center justify-between text-[#737373]">
+        <div className="p-3 bg-[#F9FAFB] border border-white/75 rounded-lg space-y-1">
+          <div className="flex items-center justify-between text-[#52667D]">
             <span>Threads Token Health</span>
             <RotateCw className="w-3.5 h-3.5 text-[#2563EB]" />
           </div>
-          <p className="text-sm font-semibold text-[#171717]">
+          <p className="text-sm font-semibold text-[#182637]">
             {data.threadsTokenDaysLeft !== undefined ? `${data.threadsTokenDaysLeft} Days Remaining` : "Configured"}
           </p>
-          <p className="text-[11px] text-[#737373]">Auto-refresh: &lt;= 30 days</p>
+          <p className="text-[11px] text-[#52667D]">Auto-refresh: &lt;= 30 days</p>
         </div>
       </div>
 
       {/* Settings Form & Mode Selector */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#E5E7EB] text-xs">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-white/60 text-xs">
         <div>
-          <label className="block font-medium text-[#171717] mb-1">
+          <label className="block font-medium text-[#182637] mb-1">
             Master Automation Switch
           </label>
           <div className="flex items-center gap-2">
@@ -276,34 +276,34 @@ export function AutomationControlsClient({ initialData }: Props) {
                 </>
               )}
             </Button>
-            <span className="text-[11px] text-[#737373]">
+            <span className="text-[11px] text-[#52667D]">
               Default is OFF. When paused, no automatic public posts occur.
             </span>
           </div>
         </div>
 
         <div>
-          <label className="block font-medium text-[#171717] mb-1">
+          <label className="block font-medium text-[#182637] mb-1">
             Moderation Automation Mode
           </label>
           <select
             value={data.moderationMode}
             disabled={isUpdating}
             onChange={(e) => handleChangeMode(e.target.value as "manual" | "ai_assisted" | "smart_auto")}
-            className="w-full h-8 px-2.5 text-xs bg-[#FFFFFF] border border-[#E5E7EB] rounded-lg text-[#171717] focus:ring-1 focus:ring-[#2563EB]"
+            className="w-full h-8 px-2.5 text-xs bg-white/75 border border-white/85 rounded-2xl text-[#182637] focus:ring-1 focus:ring-[#2563EB]"
           >
             <option value="manual">Manual (Admin reviews all submissions)</option>
             <option value="ai_assisted">AI-Assisted (Gemini recommends, admin approves)</option>
             <option value="smart_auto">Smart Auto (Auto-approve low-risk text; media requires human)</option>
           </select>
-          <span className="text-[11px] text-[#737373] mt-1 block">
+          <span className="text-[11px] text-[#52667D] mt-1 block">
             Smart Auto requires low-risk text without media.
           </span>
         </div>
       </div>
 
       {/* Action Buttons */}
-      <div className="pt-2 border-t border-[#E5E7EB]">
+      <div className="pt-2 border-t border-white/60">
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import {
   LayoutDashboard,
   Inbox,
@@ -27,12 +28,12 @@ export function AdminSidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="hidden md:flex flex-col w-60 bg-[#FFFFFF] border-r border-[#E5E7EB] shrink-0 min-h-dvh">
+    <aside className="hidden md:flex flex-col w-64 glass-panel-strong rounded-3xl shrink-0 min-h-[calc(100dvh-2rem)] sticky top-4 self-start overflow-hidden">
       {/* Brand Header */}
-      <div className="h-14 px-6 flex items-center border-b border-[#E5E7EB] justify-between">
-        <Link href="/admin" className="text-base font-semibold tracking-tight text-[#171717]">
-          menfess<span className="text-[#2563EB]">.</span>
-          <span className="ml-2 text-[10px] font-mono uppercase tracking-widest text-[#737373] px-1.5 py-0.5 bg-[#FAFAFA] border border-[#E5E7EB] rounded">
+      <div className="h-16 px-4 flex items-center border-b border-white/60 justify-between">
+        <Link href="/admin" className="inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity min-w-0">
+          <BrandLogo size="sm" />
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#2563EB] px-2 py-0.5 bg-[#2563EB]/10 border border-[#2563EB]/20 rounded-full shrink-0">
             Admin
           </span>
         </Link>
@@ -48,10 +49,10 @@ export function AdminSidebar() {
               key={item.href}
               href={item.href}
               className={cn(
-                "flex items-center gap-3 px-3 py-2 text-xs font-medium rounded-[8px] transition-colors",
+                "flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-2xl transition-all",
                 isActive
-                  ? "bg-[#2563EB] text-[#FFFFFF]"
-                  : "text-[#737373] hover:text-[#171717] hover:bg-[#FAFAFA]"
+                  ? "glass-btn-primary text-white"
+                  : "text-[#52667D] hover:text-[#182637] hover:bg-white/60"
               )}
             >
               <Icon className="w-4 h-4 shrink-0" />
@@ -62,16 +63,16 @@ export function AdminSidebar() {
       </nav>
 
       {/* Portal Status & Public Link */}
-      <div className="p-4 border-t border-[#E5E7EB] space-y-3">
-        <div className="flex items-start gap-2 p-2 bg-[#FAFAFA] border border-[#E5E7EB] rounded-lg text-[11px] text-[#737373]">
+      <div className="p-4 border-t border-white/60 space-y-3">
+        <div className="flex items-start gap-2 p-2.5 bg-white/55 border border-white/75 rounded-2xl text-[11px] text-[#52667D]">
           <ShieldAlert className="w-3.5 h-3.5 shrink-0 text-[#2563EB] mt-0.5" />
-          <span>Protected Portal · Supabase Auth & RLS Enforced</span>
+          <span>Protected Portal · Supabase Auth & RLS</span>
         </div>
         <Link
           href="/"
-          className="flex items-center justify-between text-xs text-[#737373] hover:text-[#171717] px-2 py-1 transition-colors"
+          className="flex items-center justify-between text-xs font-medium text-[#52667D] hover:text-[#182637] px-2.5 py-1.5 rounded-xl hover:bg-white/50 transition-colors"
         >
-          <span>View Public Site</span>
+          <span>Lihat Halaman Publik</span>
           <ExternalLink className="w-3.5 h-3.5" />
         </Link>
       </div>

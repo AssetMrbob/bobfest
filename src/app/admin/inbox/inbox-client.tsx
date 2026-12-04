@@ -201,9 +201,9 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
       approved: "bg-[#F0FDF4] text-[#166534]",
       rejected: "bg-[#FEF2F2] text-[#991B1B]",
       publishing: "bg-[#F5F3FF] text-[#6D28D9]",
-      published: "bg-[#FAFAFA] text-[#171717] border border-[#E5E7EB]",
+      published: "bg-[#FAFAFA] text-[#182637] border border-white/75",
       failed: "bg-[#FEF2F2] text-[#991B1B]",
-    }[status] || "bg-[#FAFAFA] text-[#737373]";
+    }[status] || "bg-[#FAFAFA] text-[#52667D]";
 
     return (
       <span className={`inline-block px-2 py-0.5 text-[11px] font-medium rounded capitalize ${styles}`}>
@@ -252,12 +252,12 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
       )}
 
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 pb-3 sm:pb-4 border-b border-[#E5E7EB]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 pb-3 sm:pb-4 border-b border-white/60">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#171717]">
+          <h1 className="text-xl font-semibold tracking-tight text-[#182637]">
             Inbox
           </h1>
-          <p className="text-xs text-[#737373] mt-0.5">
+          <p className="text-xs text-[#52667D] mt-0.5">
             Review incoming submissions and assign them to the publishing queue.
           </p>
         </div>
@@ -286,7 +286,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
             <Sparkles className="w-3.5 h-3.5" />
             <span>Run AI Moderation</span>
           </button>
-          <div className="text-xs text-[#737373]">
+          <div className="text-xs text-[#52667D]">
             Showing {filteredSubmissions.length} of {submissions.length} messages
           </div>
         </div>
@@ -295,7 +295,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
       {/* Filter and Search Bar (Mobile optimized scroll) */}
       <div className="space-y-2.5">
         <div className="relative w-full">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#737373]" />
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#52667D]" />
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -315,7 +315,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                   className={`min-h-[38px] sm:min-h-[32px] px-3 py-1.5 text-xs rounded-lg font-medium capitalize transition-colors whitespace-nowrap cursor-pointer touch-manipulation ${
                     statusFilter === tab
                       ? "bg-[#2563EB] text-[#FFFFFF]"
-                      : "bg-[#FAFAFA] text-[#737373] hover:text-[#171717] border border-[#E5E7EB]"
+                      : "bg-[#FAFAFA] text-[#52667D] hover:text-[#182637] border border-white/75"
                   }`}
                 >
                   {tab.replace("_", " ")}
@@ -327,12 +327,12 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
           {filteredSubmissions.length > 0 && (
             <button
               onClick={toggleSelectAll}
-              className="text-xs text-[#737373] hover:text-[#171717] flex items-center gap-1.5 shrink-0 px-2.5 py-1.5 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] min-h-[38px] sm:min-h-[32px] cursor-pointer"
+              className="text-xs text-[#52667D] hover:text-[#182637] flex items-center gap-1.5 shrink-0 px-2.5 py-1.5 rounded-lg border border-white/75 bg-[#FFFFFF] min-h-[38px] sm:min-h-[32px] cursor-pointer"
             >
               {selectedIds.size > 0 && selectedIds.size === filteredSubmissions.length ? (
                 <CheckSquare className="w-4 h-4 text-[#2563EB]" />
               ) : (
-                <Square className="w-4 h-4 text-[#737373]" />
+                <Square className="w-4 h-4 text-[#52667D]" />
               )}
               <span>{selectedIds.size > 0 ? `${selectedIds.size} selected` : "Select All"}</span>
             </button>
@@ -369,7 +369,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
               </button>
               <button
                 onClick={() => setSelectedIds(new Set())}
-                className="px-2.5 py-1.5 text-xs text-[#737373] hover:text-[#171717]"
+                className="px-2.5 py-1.5 text-xs text-[#52667D] hover:text-[#182637]"
               >
                 Cancel
               </button>
@@ -380,12 +380,12 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
 
       {/* Empty State */}
       {filteredSubmissions.length === 0 ? (
-        <div className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-8 sm:p-12 text-center">
+        <div className="glass-panel-strong rounded-3xl p-8 sm:p-12 text-center">
           <Filter className="w-6 h-6 mx-auto text-[#A3A3A3] mb-2" />
-          <h3 className="text-sm font-semibold text-[#171717]">
+          <h3 className="text-sm font-semibold text-[#182637]">
             {!isConfigured ? "Database Connection Required" : "No submissions found"}
           </h3>
-          <p className="text-xs text-[#737373] mt-1">
+          <p className="text-xs text-[#52667D] mt-1">
             {!isConfigured
               ? "Live submissions will be displayed here once dedicated Supabase credentials are configured in .env.local."
               : "Try adjusting your search terms or filter selection."}
@@ -401,7 +401,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
               <div
                 key={dbId}
                 className={`bg-[#FFFFFF] border rounded-xl p-4 space-y-3 transition-colors ${
-                  selectedIds.has(dbId) ? "border-[#2563EB] ring-1 ring-[#2563EB]" : "border-[#E5E7EB]"
+                  selectedIds.has(dbId) ? "border-[#2563EB] ring-1 ring-[#2563EB]" : "border-white/75"
                 }`}
               >
                 {/* Card Top: Code + Status + Date */}
@@ -409,7 +409,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => toggleSelect(dbId)}
-                      className="p-1 -m-1 text-[#737373] hover:text-[#171717] cursor-pointer"
+                      className="p-1 -m-1 text-[#52667D] hover:text-[#182637] cursor-pointer"
                     >
                       {selectedIds.has(dbId) ? (
                         <CheckSquare className="w-4 h-4 text-[#2563EB]" />
@@ -417,13 +417,13 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                         <Square className="w-4 h-4 text-[#A3A3A3]" />
                       )}
                     </button>
-                    <span className="font-mono text-[11px] font-semibold text-[#171717]">
+                    <span className="font-mono text-[11px] font-semibold text-[#182637]">
                       {sub.id}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
                     {getStatusBadge(sub.status)}
-                    <span className="text-[11px] text-[#737373]">
+                    <span className="text-[11px] text-[#52667D]">
                       {formatDateTime(sub.createdAt)}
                     </span>
                   </div>
@@ -431,13 +431,13 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
 
                 {/* Recipient */}
                 {sub.recipient && (
-                  <div className="text-xs font-semibold text-[#171717]">
-                    To: <span className="font-normal text-[#737373]">{sub.recipient}</span>
+                  <div className="text-xs font-semibold text-[#182637]">
+                    To: <span className="font-normal text-[#52667D]">{sub.recipient}</span>
                   </div>
                 )}
 
                 {/* Message Body */}
-                <p className="text-sm text-[#171717] leading-relaxed line-clamp-3">
+                <p className="text-sm text-[#182637] leading-relaxed line-clamp-3">
                   &ldquo;{sub.message}&rdquo;
                 </p>
 
@@ -448,10 +448,10 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                 )}
 
                 {/* Mobile Moderation Action Bar (Minimal taps, 44×44px touch targets) */}
-                <div className="pt-2 border-t border-[#E5E7EB] flex items-center justify-between gap-1">
+                <div className="pt-2 border-t border-white/60 flex items-center justify-between gap-1">
                   <button
                     onClick={() => handleSelectSubmission(sub)}
-                    className="min-h-[44px] px-3 inline-flex items-center gap-1.5 text-xs text-[#737373] hover:text-[#171717] rounded-lg transition-colors cursor-pointer"
+                    className="min-h-[44px] px-3 inline-flex items-center gap-1.5 text-xs text-[#52667D] hover:text-[#182637] rounded-lg transition-colors cursor-pointer"
                   >
                     <Eye className="w-4 h-4" />
                     <span>View</span>
@@ -502,15 +502,15 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
           </div>
 
           {/* DESKTOP TABLE VIEW (768px and up) */}
-          <div className="hidden md:block bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl overflow-hidden">
+          <div className="hidden md:block glass-panel-strong rounded-3xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="bg-[#FAFAFA] border-b border-[#E5E7EB] text-[#737373] font-medium">
+                  <tr className="bg-[#FAFAFA] border-b border-white/60 text-[#52667D] font-medium">
                     <th className="py-2.5 px-3 w-10 text-center">
                       <button
                         onClick={toggleSelectAll}
-                        className="cursor-pointer text-[#737373] hover:text-[#171717]"
+                        className="cursor-pointer text-[#52667D] hover:text-[#182637]"
                       >
                         {selectedIds.size > 0 && selectedIds.size === filteredSubmissions.length ? (
                           <CheckSquare className="w-4 h-4 text-[#2563EB]" />
@@ -540,7 +540,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                       <td className="py-3 px-3 text-center">
                         <button
                           onClick={() => toggleSelect(dbId)}
-                          className="cursor-pointer text-[#737373] hover:text-[#171717]"
+                          className="cursor-pointer text-[#52667D] hover:text-[#182637]"
                         >
                           {selectedIds.has(dbId) ? (
                             <CheckSquare className="w-4 h-4 text-[#2563EB]" />
@@ -549,26 +549,26 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                           )}
                         </button>
                       </td>
-                      <td className="py-3 px-4 font-mono text-[11px] text-[#737373]">
+                      <td className="py-3 px-4 font-mono text-[11px] text-[#52667D]">
                         {sub.id}
                       </td>
                       <td className="py-3 px-4">
                         {getStatusBadge(sub.status)}
                       </td>
-                      <td className="py-3 px-4 font-medium text-[#171717] truncate max-w-[150px]">
+                      <td className="py-3 px-4 font-medium text-[#182637] truncate max-w-[150px]">
                         {sub.recipient || <span className="text-[#A3A3A3] font-normal">—</span>}
                       </td>
-                      <td className="py-3 px-4 text-[#171717] line-clamp-2 max-w-md">
+                      <td className="py-3 px-4 text-[#182637] line-clamp-2 max-w-md">
                         {sub.message}
                       </td>
-                      <td className="py-3 px-4 text-[#737373] whitespace-nowrap">
+                      <td className="py-3 px-4 text-[#52667D] whitespace-nowrap">
                         {formatDateTime(sub.createdAt)}
                       </td>
                       <td className="py-3 px-4 text-right">
                         <div className="inline-flex items-center gap-1">
                           <button
                             onClick={() => handleSelectSubmission(sub)}
-                            className="p-1.5 text-[#737373] hover:text-[#171717] hover:bg-[#E5E7EB] rounded cursor-pointer"
+                            className="p-1.5 text-[#52667D] hover:text-[#182637] hover:bg-[#E5E7EB] rounded cursor-pointer"
                             title="View Details"
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -629,7 +629,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
         >
           <div className="space-y-4 text-xs">
             <div>
-              <label className="block text-[#171717] font-medium mb-1">
+              <label className="block text-[#182637] font-medium mb-1">
                 Reason for Rejection <span className="text-[#A3A3A3]">(Optional)</span>
               </label>
               <Input
@@ -639,7 +639,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                 className="h-11 sm:h-9 text-base sm:text-xs"
               />
             </div>
-            <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2 border-t border-[#E5E7EB]">
+            <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2 border-t border-white/60">
               <Button
                 variant="outline"
                 size="md"
@@ -674,16 +674,16 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
           <div className="space-y-4 text-xs">
             {selectedSubmission.recipient && (
               <div>
-                <span className="text-[#737373] block mb-0.5">Recipient:</span>
-                <p className="font-semibold text-[#171717] text-sm">
+                <span className="text-[#52667D] block mb-0.5">Recipient:</span>
+                <p className="font-semibold text-[#182637] text-sm">
                   {selectedSubmission.recipient}
                 </p>
               </div>
             )}
 
             <div>
-              <span className="text-[#737373] block mb-0.5">Message:</span>
-              <p className="p-3 bg-[#FAFAFA] border border-[#E5E7EB] rounded-lg text-sm text-[#171717] whitespace-pre-wrap leading-relaxed">
+              <span className="text-[#52667D] block mb-0.5">Message:</span>
+              <p className="p-3 bg-white/60 border border-white/80 rounded-2xl text-sm text-[#182637] whitespace-pre-wrap leading-relaxed">
                 {selectedSubmission.message}
               </p>
             </div>
@@ -691,10 +691,10 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
             {/* Media Attachment Preview */}
             {selectedSubmission.mediaAsset && (
               <div className="space-y-1.5 pt-1">
-                <span className="text-[#737373] block">Attached Media:</span>
-                <div className="p-3 bg-[#FAFAFA] border border-[#E5E7EB] rounded-lg">
+                <span className="text-[#52667D] block">Attached Media:</span>
+                <div className="p-3 bg-white/60 border border-white/80 rounded-2xl">
                   {loadingMedia && (
-                    <p className="text-xs text-[#737373]">Loading secure preview...</p>
+                    <p className="text-xs text-[#52667D]">Loading secure preview...</p>
                   )}
                   {activeMediaSignedUrl && selectedSubmission.mediaAsset.mimeType.startsWith("image/") && (
                     <div className="rounded overflow-hidden max-h-72 flex items-center justify-center bg-black/5">
@@ -715,7 +715,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                   {!loadingMedia && !activeMediaSignedUrl && (
                     <p className="text-xs text-[#991B1B]">Media is deleted or preview unavailable.</p>
                   )}
-                  <p className="text-[10px] text-[#737373] mt-2">
+                  <p className="text-[10px] text-[#52667D] mt-2">
                     {selectedSubmission.mediaAsset.mimeType} • {(selectedSubmission.mediaAsset.sizeBytes / 1024).toFixed(0)} KB
                   </p>
                 </div>
@@ -732,8 +732,8 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
               </div>
             )}
 
-            <div className="pt-4 border-t border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <span className="text-[#737373]">
+            <div className="pt-4 border-t border-white/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <span className="text-[#52667D]">
                 Status: {getStatusBadge(selectedSubmission.status)}
               </span>
 

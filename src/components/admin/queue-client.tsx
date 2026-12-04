@@ -137,12 +137,12 @@ export function QueueClient({ initialData }: QueueClientProps) {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E5E7EB]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/60">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#171717]">
+          <h1 className="text-xl font-semibold tracking-tight text-[#182637]">
             Publishing Queue
           </h1>
-          <p className="text-xs text-[#737373] mt-0.5">
+          <p className="text-xs text-[#52667D] mt-0.5">
             Cadence: 12:00, 15:00 & 19:00 WIB (Asia/Jakarta) · 1 Menfess = 1 Instagram Feed + 1 Story + 1 Threads Post.
           </p>
         </div>
@@ -211,9 +211,9 @@ export function QueueClient({ initialData }: QueueClientProps) {
 
       {/* Scheduled Batches Section */}
       <div className="space-y-4">
-        <h2 className="text-sm font-semibold text-[#171717]">Scheduled Batches (Ready for Publishing)</h2>
+        <h2 className="text-sm font-semibold text-[#182637]">Scheduled Batches (Ready for Publishing)</h2>
         {batches.length === 0 ? (
-          <div className="p-8 text-center bg-[#FAFAFA] border border-[#E5E7EB] rounded-xl text-xs text-[#737373]">
+          <div className="p-8 text-center bg-white/60 border border-white/80 rounded-2xl text-xs text-[#52667D]">
             No batches scheduled currently. Approved submissions queued below will be batched into the next available 12:00, 15:00, or 19:00 slot.
           </div>
         ) : (
@@ -221,12 +221,12 @@ export function QueueClient({ initialData }: QueueClientProps) {
             {batches.map((batch) => {
               const slideCount = batch.feed_asset_paths?.length || batch.publication_items?.length || 1;
               return (
-                <div key={batch.id} className="p-4 bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div key={batch.id} className="p-4 glass-panel-strong rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <Clock className="w-4 h-4 text-[#2563EB]" />
-                      <span className="text-xs font-semibold text-[#171717]">{formatDateTime(batch.scheduled_time)}</span>
-                      <span className="text-[10px] font-mono px-1.5 py-0.5 bg-[#FAFAFA] border border-[#E5E7EB] rounded capitalize">{batch.status}</span>
+                      <span className="text-xs font-semibold text-[#182637]">{formatDateTime(batch.scheduled_time)}</span>
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 bg-[#FAFAFA] border border-white/75 rounded capitalize">{batch.status}</span>
                       <span className="text-[10px] font-mono px-1.5 py-0.5 bg-[#EFF6FF] text-[#2563EB] rounded">
                         {slideCount === 1 ? "1 Slide (Feed Post)" : `${slideCount} Slides (Carousel)`}
                       </span>
@@ -239,7 +239,7 @@ export function QueueClient({ initialData }: QueueClientProps) {
                         + Threads Post
                       </span>
                     </div>
-                    <p className="text-xs text-[#737373]">
+                    <p className="text-xs text-[#52667D]">
                       Targeting: Instagram (@kampunginggrisfess) & Threads (@kampunginggrisfess)
                     </p>
                   </div>
@@ -284,31 +284,31 @@ export function QueueClient({ initialData }: QueueClientProps) {
 
       {/* Queued Submissions */}
       <div className="space-y-4 pt-2">
-        <h2 className="text-sm font-semibold text-[#171717]">Queued Submissions (Awaiting Batch Assignment)</h2>
+        <h2 className="text-sm font-semibold text-[#182637]">Queued Submissions (Awaiting Batch Assignment)</h2>
         {queuedSubmissions.length === 0 ? (
-          <div className="p-6 text-center bg-[#FAFAFA] border border-[#E5E7EB] rounded-xl text-xs text-[#737373]">
+          <div className="p-6 text-center bg-white/60 border border-white/80 rounded-2xl text-xs text-[#52667D]">
             No messages currently in queue. Add approved messages below to queue them for publication.
           </div>
         ) : (
           <div className="space-y-2.5">
             {queuedSubmissions.map((sub) => (
-              <div key={sub.id} className="p-3.5 bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl flex items-center justify-between gap-3 text-xs">
+              <div key={sub.id} className="p-3.5 glass-panel-strong rounded-3xl flex items-center justify-between gap-3 text-xs">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="font-mono text-[11px] font-semibold text-[#171717]">{sub.public_code}</span>
-                    {sub.recipient && <span className="text-[#737373]">To: {sub.recipient}</span>}
+                    <span className="font-mono text-[11px] font-semibold text-[#182637]">{sub.public_code}</span>
+                    {sub.recipient && <span className="text-[#52667D]">To: {sub.recipient}</span>}
                     {sub.media_assets && sub.media_assets.length > 0 && (
                       <span className="text-[10px] bg-[#F3F4F6] text-[#4B5563] px-1.5 py-0.5 rounded">
                         {sub.media_assets[0].mime_type?.startsWith("video") ? "video" : "image"}
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-[#171717] truncate">&ldquo;{sub.message}&rdquo;</p>
+                  <p className="text-xs text-[#182637] truncate">&ldquo;{sub.message}&rdquo;</p>
                 </div>
                 <button
                   onClick={() => handleDequeue(sub.id)}
                   disabled={isProcessing}
-                  className="text-xs text-[#737373] hover:text-[#DC2626] px-2 py-1 cursor-pointer"
+                  className="text-xs text-[#52667D] hover:text-[#DC2626] px-2 py-1 cursor-pointer"
                 >
                   Remove
                 </button>
@@ -320,21 +320,21 @@ export function QueueClient({ initialData }: QueueClientProps) {
 
       {/* Approved But Unqueued Submissions */}
       <div className="space-y-4 pt-2">
-        <h2 className="text-sm font-semibold text-[#171717]">Approved Submissions (Ready to Queue)</h2>
+        <h2 className="text-sm font-semibold text-[#182637]">Approved Submissions (Ready to Queue)</h2>
         {approvedUnqueued.length === 0 ? (
-          <div className="p-6 text-center bg-[#FAFAFA] border border-[#E5E7EB] rounded-xl text-xs text-[#737373]">
+          <div className="p-6 text-center bg-white/60 border border-white/80 rounded-2xl text-xs text-[#52667D]">
             No unqueued approved messages. Review pending submissions in the Inbox to approve more.
           </div>
         ) : (
           <div className="space-y-2.5">
             {approvedUnqueued.map((sub) => (
-              <div key={sub.id} className="p-3.5 bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl flex items-center justify-between gap-3 text-xs">
+              <div key={sub.id} className="p-3.5 glass-panel-strong rounded-3xl flex items-center justify-between gap-3 text-xs">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="font-mono text-[11px] font-semibold text-[#171717]">{sub.public_code}</span>
-                    {sub.recipient && <span className="text-[#737373]">To: {sub.recipient}</span>}
+                    <span className="font-mono text-[11px] font-semibold text-[#182637]">{sub.public_code}</span>
+                    {sub.recipient && <span className="text-[#52667D]">To: {sub.recipient}</span>}
                   </div>
-                  <p className="text-xs text-[#171717] truncate">&ldquo;{sub.message}&rdquo;</p>
+                  <p className="text-xs text-[#182637] truncate">&ldquo;{sub.message}&rdquo;</p>
                 </div>
                 <button
                   onClick={() => handleEnqueue(sub.id)}

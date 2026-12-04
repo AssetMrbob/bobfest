@@ -4,7 +4,6 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Clock, Copy, Check, ExternalLink, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { BUSINESS_RULES } from "@/lib/constants";
 import { FormSubmissionState, FormErrors } from "@/lib/types/submission";
@@ -19,7 +18,6 @@ interface SlideState {
 
 export function SubmissionForm() {
   const router = useRouter();
-  const [recipient, setRecipient] = React.useState("");
   const [slide1, setSlide1] = React.useState<SlideState>({
     message: "",
     mediaAttachment: null,
@@ -95,10 +93,6 @@ export function SubmissionForm() {
       }
     }
 
-    if (recipient.trim().length > 100) {
-      newErrors.recipient = "Nama penerima maksimal 100 karakter.";
-    }
-
     if (isTurnstileEnabled && !turnstileToken) {
       newErrors.general = "Mohon selesaikan verifikasi keamanan terlebih dahulu.";
     }
@@ -144,7 +138,6 @@ export function SubmissionForm() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          recipient: recipient.trim() || undefined,
           // Support both legacy single message and multi-slide
           message: slide1.message.trim(),
           mediaAttachment: slide1.mediaAttachment || undefined,
@@ -195,7 +188,6 @@ export function SubmissionForm() {
   };
 
   const handleReset = () => {
-    setRecipient("");
     setSlide1({ message: "", mediaAttachment: null, hasMediaPermission: false });
     setSlide2({ message: "", mediaAttachment: null, hasMediaPermission: false });
     setHasSecondSlide(false);
@@ -214,28 +206,28 @@ export function SubmissionForm() {
     <div className="w-full">
       {formState === "success" && (
         <div
-          className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-2xl p-6 sm:p-8 space-y-6 text-center"
+          className="glass-panel-strong rounded-[28px] p-6 sm:p-8 space-y-6 text-center"
           data-ref-code={publicCode || undefined}
         >
-          <div className="w-12 h-12 bg-[#EFF6FF] text-[#2563EB] rounded-full flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 bg-[#2563EB]/12 text-[#2563EB] border border-[#2563EB]/20 rounded-full flex items-center justify-center mx-auto">
             <CheckCircle2 className="w-6 h-6" />
           </div>
 
           <div className="space-y-1.5">
-            <h2 className="text-xl font-bold tracking-tight text-[#171717]">
+            <h2 className="text-xl font-bold tracking-tight text-[#182637]">
               Fess berhasil dikirim!
             </h2>
-            <p className="text-sm text-[#737373]">
+            <p className="text-sm text-[#52667D]">
               Tunggu cerita kamu tayang, ya!
             </p>
           </div>
 
           {estimatedSchedule && (
-            <div className="bg-[#EFF6FF]/60 border border-[#DBEAFE] rounded-2xl p-5 max-w-sm mx-auto space-y-1.5">
-              <span className="text-xs font-medium text-[#2563EB] block">
+            <div className="bg-white/65 border border-white/80 rounded-2xl p-5 max-w-sm mx-auto space-y-1.5 shadow-xs">
+              <span className="text-xs font-semibold text-[#2563EB] block">
                 Estimasi tayang jika disetujui
               </span>
-              <div className="flex items-center justify-center gap-2 text-base sm:text-lg font-bold text-[#171717]">
+              <div className="flex items-center justify-center gap-2 text-base sm:text-lg font-bold text-[#182637]">
                 <Clock className="w-4 h-4 text-[#2563EB] shrink-0" />
                 <span>{estimatedSchedule}</span>
               </div>
@@ -260,7 +252,7 @@ export function SubmissionForm() {
                   <button
                     type="button"
                     onClick={handleCopyTrackingLink}
-                    className="text-xs font-medium text-[#2563EB] hover:text-[#1D4ED8] inline-flex items-center gap-1.5 py-1 transition-colors cursor-pointer"
+                    className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] inline-flex items-center gap-1.5 py-1 transition-colors cursor-pointer"
                   >
                     {copiedLink ? (
                       <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -271,7 +263,7 @@ export function SubmissionForm() {
                   </button>
                 </div>
 
-                <p className="text-[11px] text-[#737373]">
+                <p className="text-[11px] text-[#52667D]">
                   Simpan link untuk mengecek status Fess kamu.
                 </p>
               </>
@@ -281,7 +273,7 @@ export function SubmissionForm() {
               <button
                 type="button"
                 onClick={handleReset}
-                className="text-xs text-[#737373] hover:text-[#171717] underline transition-colors cursor-pointer"
+                className="text-xs font-medium text-[#52667D] hover:text-[#182637] underline transition-colors cursor-pointer"
               >
                 Kirim Fess Lainnya
               </button>
@@ -291,42 +283,19 @@ export function SubmissionForm() {
       )}
 
       {formState !== "success" && (
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="glass-panel-strong rounded-[28px] p-5 sm:p-6 space-y-4">
           {errors.general && (
-            <div className="p-3.5 bg-[#FEF2F2] border border-[#FECACA] rounded-xl text-xs text-[#991B1B] flex items-start gap-2.5">
+            <div className="p-3.5 bg-red-500/12 border border-red-500/25 rounded-2xl text-xs font-medium text-red-700 flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{errors.general}</span>
             </div>
           )}
 
-          {/* Recipient Input (Optional) */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="recipient"
-              className="block text-xs font-semibold text-[#171717]"
-            >
-              To <span className="text-[#737373] font-normal">(Optional)</span>
-            </label>
-            <Input
-              id="recipient"
-              type="text"
-              placeholder="e.g. Someone in Computer Science 2024"
-              value={recipient}
-              onChange={(e) => setRecipient(e.target.value)}
-              disabled={formState === "submitting"}
-              maxLength={100}
-              className="h-11 sm:h-10 text-base sm:text-xs"
-            />
-            {errors.recipient && (
-              <span className="text-xs text-[#DC2626]">{errors.recipient}</span>
-            )}
-          </div>
-
           {/* SLIDE 1 CARD */}
-          <div className="bg-[#FAFAFA] border border-[#E5E7EB] rounded-xl p-4 space-y-3">
-            <div className="flex items-center justify-between text-xs pb-1 border-b border-[#E5E7EB]">
-              <span className="font-semibold text-[#171717]">Slide 1</span>
-              <span className="text-[11px] font-mono text-[#737373]">
+          <div className="bg-white/55 border border-white/75 rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between text-xs pb-1.5 border-b border-white/60">
+              <span className="font-semibold text-[#182637]">Slide 1</span>
+              <span className="text-[11px] font-mono text-[#52667D]">
                 {slide1.message.length} / 500
               </span>
             </div>
@@ -341,10 +310,10 @@ export function SubmissionForm() {
               disabled={formState === "submitting"}
               maxLength={500}
               rows={4}
-              className="text-base sm:text-xs bg-[#FFFFFF]"
+              className="text-base sm:text-sm bg-white/75"
             />
             {errors.message && (
-              <span className="text-xs text-[#DC2626]">{errors.message}</span>
+              <span className="text-xs font-medium text-red-600">{errors.message}</span>
             )}
 
             <MediaAttachment
@@ -359,14 +328,14 @@ export function SubmissionForm() {
               disabled={formState === "submitting"}
             />
             {slide1.mediaAttachment && (
-              <label className="flex items-center gap-2 text-xs text-[#737373] mt-2 cursor-pointer">
+              <label className="flex items-center gap-2 text-xs text-[#52667D] mt-2 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={slide1.hasMediaPermission}
                   onChange={(e) =>
                     setSlide1((prev) => ({ ...prev, hasMediaPermission: e.target.checked }))
                   }
-                  className="rounded border-[#E5E7EB] text-[#2563EB]"
+                  className="rounded border-white/80 text-[#2563EB]"
                 />
                 <span>Saya setuju dan memiliki izin untuk membagikan foto ini.</span>
               </label>
@@ -375,11 +344,11 @@ export function SubmissionForm() {
 
           {/* SLIDE 2 CARD (Expandable) */}
           {hasSecondSlide ? (
-            <div className="bg-[#FAFAFA] border border-[#2563EB]/40 rounded-xl p-4 space-y-3">
-              <div className="flex items-center justify-between text-xs pb-1 border-b border-[#E5E7EB]">
-                <span className="font-semibold text-[#171717]">Slide 2</span>
+            <div className="bg-white/55 border border-[#60A5FA]/50 rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between text-xs pb-1.5 border-b border-white/60">
+                <span className="font-semibold text-[#182637]">Slide 2</span>
                 <div className="flex items-center gap-3">
-                  <span className="text-[11px] font-mono text-[#737373]">
+                  <span className="text-[11px] font-mono text-[#52667D]">
                     {slide2.message.length} / 500
                   </span>
                   <button
@@ -392,7 +361,7 @@ export function SubmissionForm() {
                         hasMediaPermission: false,
                       });
                     }}
-                    className="text-[#DC2626] hover:text-[#B91C1C] text-xs inline-flex items-center gap-1 cursor-pointer"
+                    className="text-red-600 hover:text-red-700 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Hapus slide</span>
@@ -410,7 +379,7 @@ export function SubmissionForm() {
                 disabled={formState === "submitting"}
                 maxLength={500}
                 rows={4}
-                className="text-base sm:text-xs bg-[#FFFFFF]"
+                className="text-base sm:text-sm bg-white/75"
               />
 
               <MediaAttachment
@@ -425,14 +394,14 @@ export function SubmissionForm() {
                 disabled={formState === "submitting"}
               />
               {slide2.mediaAttachment && (
-                <label className="flex items-center gap-2 text-xs text-[#737373] mt-2 cursor-pointer">
+                <label className="flex items-center gap-2 text-xs text-[#52667D] mt-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={slide2.hasMediaPermission}
                     onChange={(e) =>
                       setSlide2((prev) => ({ ...prev, hasMediaPermission: e.target.checked }))
                     }
-                    className="rounded border-[#E5E7EB] text-[#2563EB]"
+                    className="rounded border-white/80 text-[#2563EB]"
                   />
                   <span>Saya setuju dan memiliki izin untuk membagikan foto ini.</span>
                 </label>
@@ -442,7 +411,7 @@ export function SubmissionForm() {
             <button
               type="button"
               onClick={() => setHasSecondSlide(true)}
-              className="w-full py-2.5 border border-dashed border-[#D1D5DB] hover:border-[#2563EB] bg-[#FAFAFA] hover:bg-[#EFF6FF]/40 rounded-xl text-xs font-medium text-[#737373] hover:text-[#2563EB] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="w-full py-2.5 border border-dashed border-[#52667D]/30 hover:border-[#2563EB]/60 bg-white/40 hover:bg-white/65 rounded-2xl text-xs font-semibold text-[#52667D] hover:text-[#2563EB] inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Tambah slide</span>
@@ -459,7 +428,7 @@ export function SubmissionForm() {
               resetSignal={turnstileResetSignal}
             />
             {turnstileError && (
-              <p className="text-[11px] text-[#DC2626] text-center">
+              <p className="text-[11px] font-medium text-red-600 text-center">
                 {turnstileError}
               </p>
             )}
@@ -475,7 +444,7 @@ export function SubmissionForm() {
               isMediaUploading ||
               (isTurnstileEnabled && !turnstileToken)
             }
-            className="w-full h-12 text-sm font-semibold"
+            className="w-full h-12 rounded-full text-sm font-semibold"
           >
             {formState === "submitting"
               ? "Sedang mengirim..."
@@ -486,8 +455,8 @@ export function SubmissionForm() {
               : "Kirim Fess"}
           </Button>
 
-          <p className="text-[11px] text-[#737373] text-center leading-relaxed">
-            Pengiriman bersifat anonim. Jadwal tayang: 12:00, 15:00 & 19:00 WIB.
+          <p className="text-[11px] text-[#52667D] text-center leading-relaxed">
+            Anonim · Jadwal tayang: 12.00, 15.00, dan 19.00 WIB
           </p>
         </form>
       )}

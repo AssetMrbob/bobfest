@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getClientHmac, checkRateLimitPersistent } from "@/lib/security/rate-limit";
 import {
@@ -40,8 +41,10 @@ export default function TrackingPage({ params }: PageProps) {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#FFFFFF] flex items-center justify-center p-6 text-xs text-[#737373]">
-          Memuat status pelacakan...
+        <div className="liquid-bg-public min-h-dvh flex items-center justify-center p-6">
+          <div className="glass-panel rounded-3xl px-6 py-4 text-xs font-medium text-[#52667D]">
+            Memuat status pelacakan...
+          </div>
         </div>
       }
     >
@@ -255,40 +258,39 @@ async function TrackingContent({ params }: PageProps) {
 
 function TrackingNotFound() {
   return (
-    <div className="min-h-screen bg-[#FFFFFF] text-[#171717] flex flex-col justify-between">
-      <header className="border-b border-[#E5E7EB] bg-[#FFFFFF] h-14 flex items-center px-4 sm:px-6">
-        <Link href="/" className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-[#2563EB] flex items-center justify-center text-white font-bold text-xs">
-            B
-          </div>
-          <span className="font-semibold text-sm tracking-tight text-[#171717]">
-            Kampung Inggris Fess
-          </span>
-        </Link>
+    <div className="liquid-bg-public min-h-dvh text-[#182637] flex flex-col justify-between">
+      <header className="w-full pt-4 px-4 sm:px-5">
+        <div className="max-w-[560px] mx-auto glass-pill rounded-full px-4 h-14 flex items-center">
+          <Link href="/" className="inline-flex items-center hover:opacity-90 transition-opacity">
+            <BrandLogo size="md" />
+          </Link>
+        </div>
       </header>
 
-      <main className="max-w-md w-full mx-auto px-4 sm:px-6 py-12 text-center space-y-4">
-        <div className="w-12 h-12 bg-[#FEF2F2] text-[#DC2626] rounded-full flex items-center justify-center mx-auto">
-          <span className="text-xl font-bold">?</span>
-        </div>
-        <h1 className="text-lg font-bold text-[#171717]">
-          Menfess Tidak Ditemukan
-        </h1>
-        <p className="text-xs text-[#737373] leading-relaxed">
-          Link pelacakan yang kamu buka tidak valid atau token rahasia tidak cocok dengan data apapun di sistem kami. Pastikan kamu membuka link lengkap yang didapatkan saat mengirim fess.
-        </p>
+      <main className="max-w-[560px] w-full mx-auto px-4 sm:px-5 py-10">
+        <div className="glass-panel-strong rounded-[28px] p-7 text-center space-y-4">
+          <div className="w-12 h-12 bg-red-500/12 text-red-600 border border-red-500/20 rounded-full flex items-center justify-center mx-auto">
+            <span className="text-xl font-bold">?</span>
+          </div>
+          <h1 className="text-lg font-bold text-[#182637]">
+            Menfess Tidak Ditemukan
+          </h1>
+          <p className="text-xs text-[#52667D] leading-relaxed">
+            Link pelacakan yang kamu buka tidak valid atau token rahasia tidak cocok dengan data apapun di sistem kami. Pastikan kamu membuka link lengkap yang didapatkan saat mengirim fess.
+          </p>
 
-        <div className="pt-4">
-          <Link href="/">
-            <Button variant="primary" size="md" className="w-full">
-              Kembali ke Beranda
-            </Button>
-          </Link>
+          <div className="pt-2">
+            <Link href="/">
+              <Button variant="primary" size="md" className="w-full">
+                Kembali ke Beranda
+              </Button>
+            </Link>
+          </div>
         </div>
       </main>
 
-      <footer className="border-t border-[#E5E7EB] py-6 text-center text-[11px] text-[#737373]">
-        <p>Kampung Inggris Fess · Platform Menfess Anonim</p>
+      <footer className="pb-6 px-4 text-center text-[11px] text-[#52667D]">
+        <p>Kampung Inggris Fess · Managed by Mr.BOB Kampung Inggris</p>
       </footer>
     </div>
   );
@@ -296,32 +298,31 @@ function TrackingNotFound() {
 
 function TrackingRateLimited({ resetSeconds }: { resetSeconds: number }) {
   return (
-    <div className="min-h-screen bg-[#FFFFFF] text-[#171717] flex flex-col justify-between">
-      <header className="border-b border-[#E5E7EB] bg-[#FFFFFF] h-14 flex items-center px-4 sm:px-6">
-        <Link href="/" className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-[#2563EB] flex items-center justify-center text-white font-bold text-xs">
-            B
-          </div>
-          <span className="font-semibold text-sm tracking-tight text-[#171717]">
-            Kampung Inggris Fess
-          </span>
-        </Link>
+    <div className="liquid-bg-public min-h-dvh text-[#182637] flex flex-col justify-between">
+      <header className="w-full pt-4 px-4 sm:px-5">
+        <div className="max-w-[560px] mx-auto glass-pill rounded-full px-4 h-14 flex items-center">
+          <Link href="/" className="inline-flex items-center hover:opacity-90 transition-opacity">
+            <BrandLogo size="md" />
+          </Link>
+        </div>
       </header>
 
-      <main className="max-w-md w-full mx-auto px-4 sm:px-6 py-12 text-center space-y-4">
-        <div className="w-12 h-12 bg-[#FFFBEB] text-[#D97706] rounded-full flex items-center justify-center mx-auto">
-          <span className="text-xl font-bold">!</span>
+      <main className="max-w-[560px] w-full mx-auto px-4 sm:px-5 py-10">
+        <div className="glass-panel-strong rounded-[28px] p-7 text-center space-y-4">
+          <div className="w-12 h-12 bg-amber-500/12 text-amber-600 border border-amber-500/20 rounded-full flex items-center justify-center mx-auto">
+            <span className="text-xl font-bold">!</span>
+          </div>
+          <h1 className="text-lg font-bold text-[#182637]">
+            Terlalu Banyak Permintaan
+          </h1>
+          <p className="text-xs text-[#52667D] leading-relaxed">
+            Mohon tunggu sekitar {resetSeconds} detik sebelum memuat ulang halaman pelacakan ini.
+          </p>
         </div>
-        <h1 className="text-lg font-bold text-[#171717]">
-          Terlalu Banyak Permintaan
-        </h1>
-        <p className="text-xs text-[#737373] leading-relaxed">
-          Mohon tunggu sekitar {resetSeconds} detik sebelum memuat ulang halaman pelacakan ini.
-        </p>
       </main>
 
-      <footer className="border-t border-[#E5E7EB] py-6 text-center text-[11px] text-[#737373]">
-        <p>Kampung Inggris Fess · Platform Menfess Anonim</p>
+      <footer className="pb-6 px-4 text-center text-[11px] text-[#52667D]">
+        <p>Kampung Inggris Fess · Managed by Mr.BOB Kampung Inggris</p>
       </footer>
     </div>
   );

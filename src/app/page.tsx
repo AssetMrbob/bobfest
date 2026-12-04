@@ -4,19 +4,19 @@ import { Footer } from "@/components/public/footer";
 
 export default function HomePage() {
   return (
-    <div className="min-h-dvh flex flex-col bg-[#FFFFFF]">
+    <div className="liquid-bg-public min-h-dvh flex flex-col">
       <Header />
 
-      {/* Main Container - Mobile-first single column (320px up to 500px max on desktop) */}
-      <main className="flex-1 flex flex-col justify-center items-center px-3.5 sm:px-6 py-8 sm:py-16 w-full">
-        <div className="w-full max-w-[500px] flex flex-col">
-          {/* Editorial Heading */}
-          <div className="mb-6 sm:mb-8 text-center sm:text-left">
-            <h1 className="text-2xl sm:text-4xl font-semibold tracking-tight text-[#171717] mb-1.5 sm:mb-2">
+      {/* Main Container - Shared max-w-[560px] floating Liquid Glass layout */}
+      <main className="flex-1 flex flex-col justify-center items-center px-4 sm:px-5 pt-6 pb-8 w-full">
+        <div className="w-full max-w-[560px] flex flex-col">
+          {/* Friendly Editorial Hero */}
+          <div className="mb-5 sm:mb-6 text-center">
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#182637] mb-1.5 drop-shadow-[0_1px_1px_rgba(255,255,255,0.8)]">
               Tell ur untold story!
             </h1>
-            <p className="text-sm sm:text-base text-[#737373] tracking-tight">
-              An anonymous community platform for Kampung Inggris.
+            <p className="text-sm sm:text-base font-medium text-[#52667D] tracking-tight">
+              Cerita apa yang belum sempat kamu sampaikan?
             </p>
           </div>
 

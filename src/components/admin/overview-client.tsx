@@ -74,26 +74,26 @@ export function OverviewClient({ initialMetrics }: OverviewClientProps) {
   return (
     <div className="space-y-6">
       {/* Top Banner with Date Range Filter */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E5E7EB]">
+      <div className="glass-panel rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#171717]">
+          <h1 className="text-xl font-bold tracking-tight text-[#182637]">
             Overview
           </h1>
-          <p className="text-xs text-[#737373] mt-0.5">
+          <p className="text-xs font-medium text-[#52667D] mt-0.5">
             Operational dashboard and database submission counts (Asia/Jakarta).
           </p>
         </div>
 
         {/* Date Filter */}
-        <div className="inline-flex items-center gap-1 bg-[#FAFAFA] border border-[#E5E7EB] rounded-lg p-1 text-xs">
+        <div className="inline-flex items-center gap-1 bg-white/55 border border-white/80 rounded-full p-1 text-xs">
           {(["today", "7d", "30d", "all"] as const).map((range) => (
             <button
               key={range}
               onClick={() => setDateRange(range)}
-              className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                 dateRange === range
-                  ? "bg-[#2563EB] text-white"
-                  : "text-[#737373] hover:text-[#171717]"
+                  ? "glass-btn-primary text-white"
+                  : "text-[#52667D] hover:text-[#182637]"
               }`}
             >
               {range === "today" ? "Today" : range === "7d" ? "7 Days" : range === "30d" ? "30 Days" : "All Time"}
@@ -133,11 +133,11 @@ export function OverviewClient({ initialMetrics }: OverviewClientProps) {
       </div>
 
       {/* Storage & Capacity Management Panel */}
-      <div className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E5E7EB]">
+      <div className="glass-panel-strong rounded-3xl p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/60">
           <div className="flex items-center gap-2">
             <HardDrive className="w-4 h-4 text-[#2563EB]" />
-            <h2 className="text-sm font-semibold text-[#171717]">
+            <h2 className="text-sm font-bold text-[#182637]">
               Storage Capacity & Asset Health
             </h2>
           </div>
@@ -145,7 +145,7 @@ export function OverviewClient({ initialMetrics }: OverviewClientProps) {
             <button
               onClick={handleReconcile}
               disabled={isReconciling}
-              className="px-3 py-1.5 bg-[#FAFAFA] border border-[#E5E7EB] hover:bg-[#F5F5F5] text-xs font-medium text-[#171717] rounded-lg inline-flex items-center gap-1.5 transition-colors"
+              className="px-3.5 py-1.5 bg-white/70 border border-white/85 hover:bg-white text-xs font-semibold text-[#182637] rounded-full inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isReconciling ? "animate-spin" : ""}`} />
               <span>Reconcile</span>
@@ -153,7 +153,7 @@ export function OverviewClient({ initialMetrics }: OverviewClientProps) {
             <button
               onClick={handleCleanup}
               disabled={isCleaning}
-              className="px-3 py-1.5 bg-[#FEF2F2] border border-[#FEE2E2] hover:bg-[#FEE2E2] text-xs font-medium text-[#991B1B] rounded-lg inline-flex items-center gap-1.5 transition-colors"
+              className="px-3.5 py-1.5 bg-red-500/12 border border-red-500/25 hover:bg-red-500/20 text-xs font-semibold text-red-700 rounded-full inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>FIFO Cleanup</span>
@@ -162,33 +162,33 @@ export function OverviewClient({ initialMetrics }: OverviewClientProps) {
         </div>
 
         {actionMessage && (
-          <div className="p-2.5 bg-[#EFF6FF] border border-[#DBEAFE] text-xs text-[#1E40AF] rounded-lg">
+          <div className="p-3 bg-[#2563EB]/10 border border-[#2563EB]/20 text-xs font-medium text-[#182637] rounded-2xl">
             {actionMessage}
           </div>
         )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-          <div className="p-3 bg-[#FAFAFA] border border-[#E5E7EB] rounded-lg">
-            <span className="text-[#737373] block mb-1">Stored Media</span>
-            <strong className="text-sm text-[#171717] font-semibold">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div className="p-3.5 bg-white/60 border border-white/80 rounded-2xl">
+            <span className="text-[#52667D] block mb-1">Stored Media</span>
+            <strong className="text-sm text-[#182637] font-bold">
               {(storage.reconciledStoredBytes / (1024 * 1024)).toFixed(2)} MB
             </strong>
           </div>
-          <div className="p-3 bg-[#FAFAFA] border border-[#E5E7EB] rounded-lg">
-            <span className="text-[#737373] block mb-1">Active Reserved</span>
-            <strong className="text-sm text-[#171717] font-semibold">
+          <div className="p-3.5 bg-white/60 border border-white/80 rounded-2xl">
+            <span className="text-[#52667D] block mb-1">Active Reserved</span>
+            <strong className="text-sm text-[#182637] font-bold">
               {(storage.activeReservedBytes / (1024 * 1024)).toFixed(2)} MB
             </strong>
           </div>
-          <div className="p-3 bg-[#FAFAFA] border border-[#E5E7EB] rounded-lg">
-            <span className="text-[#737373] block mb-1">Available Capacity</span>
-            <strong className="text-sm text-[#171717] font-semibold">
+          <div className="p-3.5 bg-white/60 border border-white/80 rounded-2xl">
+            <span className="text-[#52667D] block mb-1">Available Capacity</span>
+            <strong className="text-sm text-[#182637] font-bold">
               {(storage.availableBytes / (1024 * 1024)).toFixed(2)} MB
             </strong>
           </div>
-          <div className="p-3 bg-[#FAFAFA] border border-[#E5E7EB] rounded-lg">
-            <span className="text-[#737373] block mb-1">Capacity Used</span>
-            <strong className={`text-sm font-semibold ${storage.usedPercentage > 90 ? "text-[#DC2626]" : "text-[#171717]"}`}>
+          <div className="p-3.5 bg-white/60 border border-white/80 rounded-2xl">
+            <span className="text-[#52667D] block mb-1">Capacity Used</span>
+            <strong className={`text-sm font-bold ${storage.usedPercentage > 90 ? "text-red-600" : "text-[#182637]"}`}>
               {storage.usedPercentage}% of 1 GB
             </strong>
           </div>
@@ -196,12 +196,12 @@ export function OverviewClient({ initialMetrics }: OverviewClientProps) {
       </div>
 
       {/* Integration Status Section */}
-      <div className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-5 space-y-4">
-        <div className="pb-3 border-b border-[#E5E7EB]">
-          <h2 className="text-sm font-semibold text-[#171717]">
+      <div className="glass-panel-strong rounded-3xl p-5 space-y-4">
+        <div className="pb-3 border-b border-white/60">
+          <h2 className="text-sm font-bold text-[#182637]">
             System Integrations & Service Health
           </h2>
-          <p className="text-xs text-[#737373]">
+          <p className="text-xs text-[#52667D]">
             Verified operational status across platform services.
           </p>
         </div>
@@ -210,19 +210,19 @@ export function OverviewClient({ initialMetrics }: OverviewClientProps) {
           {Object.entries(metrics.integrations || {}).map(([key, item]) => (
             <div
               key={key}
-              className="p-3 border border-[#E5E7EB] rounded-lg bg-[#FAFAFA] flex items-center justify-between"
+              className="p-3.5 border border-white/80 rounded-2xl bg-white/60 flex items-center justify-between"
             >
               <div>
-                <span className="text-xs font-medium text-[#171717] block">
+                <span className="text-xs font-semibold text-[#182637] block">
                   {item.name}
                 </span>
-                <span className="text-[11px] text-[#737373]">
+                <span className="text-[11px] text-[#52667D]">
                   {item.statusText}
                 </span>
               </div>
               <span
-                className={`w-2 h-2 rounded-full ${
-                  item.connected ? "bg-[#16A34A]" : "bg-[#D1D5DB]"
+                className={`w-2.5 h-2.5 rounded-full ${
+                  item.connected ? "bg-emerald-500" : "bg-[#52667D]/30"
                 }`}
               />
             </div>

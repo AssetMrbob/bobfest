@@ -17,27 +17,27 @@ export function AdminStatCard({
   className,
 }: AdminStatCardProps) {
   const statusColor = {
-    default: "text-[#171717]",
-    warning: "text-[#854D0E]",
-    success: "text-[#166534]",
+    default: "text-[#182637]",
+    warning: "text-amber-700",
+    success: "text-emerald-700",
   }[status];
 
   return (
     <div
       className={cn(
-        "p-3 sm:p-4 bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl flex flex-col justify-between",
+        "p-3.5 sm:p-4 glass-panel-strong rounded-3xl flex flex-col justify-between",
         className
       )}
     >
-      <span className="text-[11px] sm:text-xs font-medium text-[#737373] tracking-tight leading-tight">
+      <span className="text-[11px] sm:text-xs font-semibold text-[#52667D] tracking-tight leading-tight">
         {label}
       </span>
       <div className="mt-1.5 sm:mt-2 flex items-baseline justify-between">
-        <span className={cn("text-xl sm:text-2xl font-semibold tracking-tight tabular-nums", statusColor)}>
+        <span className={cn("text-xl sm:text-2xl font-bold tracking-tight tabular-nums", statusColor)}>
           {value}
         </span>
         {subValue && (
-          <span className="text-[10px] sm:text-[11px] text-[#737373] tabular-nums">
+          <span className="text-[10px] sm:text-[11px] font-medium text-[#52667D] tabular-nums">
             {subValue}
           </span>
         )}

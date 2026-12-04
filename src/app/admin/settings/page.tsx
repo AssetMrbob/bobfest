@@ -19,12 +19,12 @@ async function SettingsContent() {
   return (
     <div className="space-y-6 max-w-4xl">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E5E7EB]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/60">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#171717]">
+          <h1 className="text-xl font-semibold tracking-tight text-[#182637]">
             Settings & Business Rules
           </h1>
-          <p className="text-xs text-[#737373] mt-0.5">
+          <p className="text-xs text-[#52667D] mt-0.5">
             Configure system thresholds, publication cadences, and storage policies.
           </p>
         </div>
@@ -55,34 +55,34 @@ async function SettingsContent() {
         className="space-y-6"
       >
         {/* Submission & Gatekeeper Controls */}
-        <div className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-5 space-y-4">
-          <div className="flex items-center gap-2 pb-2 border-b border-[#E5E7EB]">
+        <div className="glass-panel-strong rounded-3xl p-5 space-y-4">
+          <div className="flex items-center gap-2 pb-2 border-b border-white/60">
             <ShieldCheck className="w-4 h-4 text-[#2563EB]" />
-            <h2 className="text-sm font-semibold text-[#171717]">
+            <h2 className="text-sm font-semibold text-[#182637]">
               Submission Gatekeeper Controls
             </h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
-              <label className="block font-medium text-[#171717] mb-1">
+              <label className="block font-medium text-[#182637] mb-1">
                 Accept Anonymous Submissions
               </label>
               <select
                 name="accept_submissions"
                 defaultValue={settings.accept_submissions ? "true" : "false"}
-                className="w-full h-11 sm:h-9 px-3 text-base sm:text-xs bg-[#FFFFFF] border border-[#E5E7EB] rounded-[10px] text-[#171717] focus:ring-1 focus:ring-[#2563EB]"
+                className="w-full h-11 sm:h-9 px-3 text-base sm:text-xs bg-[#FFFFFF] border border-white/75 rounded-[10px] text-[#182637] focus:ring-1 focus:ring-[#2563EB]"
               >
                 <option value="true">Enabled (Accepting incoming submissions)</option>
                 <option value="false">Paused (Reject new submissions with friendly notice)</option>
               </select>
-              <span className="text-[11px] text-[#737373] mt-1 block">
+              <span className="text-[11px] text-[#52667D] mt-1 block">
                 Emergency switch to pause all incoming public submissions.
               </span>
             </div>
 
             <div>
-              <label className="block font-medium text-[#171717] mb-1">
+              <label className="block font-medium text-[#182637] mb-1">
                 Max Message Character Length
               </label>
               <Input
@@ -90,7 +90,7 @@ async function SettingsContent() {
                 disabled
                 className="h-9 text-xs"
               />
-              <span className="text-[11px] text-[#737373] mt-1 block">
+              <span className="text-[11px] text-[#52667D] mt-1 block">
                 Enforced server-side at 500 characters maximum.
               </span>
             </div>
@@ -98,11 +98,11 @@ async function SettingsContent() {
         </div>
 
         {/* Gemini AI Moderation Controls & Quota */}
-        <div className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-5 space-y-4">
-          <div className="flex items-center justify-between pb-2 border-b border-[#E5E7EB]">
+        <div className="glass-panel-strong rounded-3xl p-5 space-y-4">
+          <div className="flex items-center justify-between pb-2 border-b border-white/60">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#2563EB]" />
-              <h2 className="text-sm font-semibold text-[#171717]">
+              <h2 className="text-sm font-semibold text-[#182637]">
                 Gemini AI Moderation & Quota
               </h2>
             </div>
@@ -117,28 +117,28 @@ async function SettingsContent() {
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-[#FAFAFA] p-3.5 rounded-lg border border-[#E5E7EB]">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-white/60 p-3.5 rounded-2xl border border-white/80">
             <div>
-              <span className="text-[10px] text-[#737373] block uppercase tracking-wider font-mono">
+              <span className="text-[10px] text-[#52667D] block uppercase tracking-wider font-mono">
                 Model In Use
               </span>
-              <span className="font-mono font-semibold text-[#171717]">
+              <span className="font-mono font-semibold text-[#182637]">
                 {getGeminiModelName()}
               </span>
             </div>
             <div>
-              <span className="text-[10px] text-[#737373] block uppercase tracking-wider font-mono">
+              <span className="text-[10px] text-[#52667D] block uppercase tracking-wider font-mono">
                 Today AI Requests
               </span>
-              <span className="font-semibold text-[#171717]">
+              <span className="font-semibold text-[#182637]">
                 {aiQuota.requestsToday} / {aiQuota.dailyBudget} requests
               </span>
             </div>
             <div>
-              <span className="text-[10px] text-[#737373] block uppercase tracking-wider font-mono">
+              <span className="text-[10px] text-[#52667D] block uppercase tracking-wider font-mono">
                 Last AI Status
               </span>
-              <span className="text-[#171717]">
+              <span className="text-[#182637]">
                 {aiQuota.lastError ? `Error: ${aiQuota.lastError.slice(0, 30)}` : "Operational"}
               </span>
             </div>
@@ -146,25 +146,25 @@ async function SettingsContent() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
-              <label className="block font-medium text-[#171717] mb-1">
+              <label className="block font-medium text-[#182637] mb-1">
                 Moderation Mode
               </label>
               <select
                 name="moderation_mode"
                 defaultValue={settings.moderation_mode || "AI_ASSISTED"}
-                className="w-full h-11 sm:h-9 px-3 text-base sm:text-xs bg-[#FFFFFF] border border-[#E5E7EB] rounded-[10px] text-[#171717] focus:ring-1 focus:ring-[#2563EB]"
+                className="w-full h-11 sm:h-9 px-3 text-base sm:text-xs bg-[#FFFFFF] border border-white/75 rounded-[10px] text-[#182637] focus:ring-1 focus:ring-[#2563EB]"
               >
                 <option value="AI_ASSISTED">AI_ASSISTED (Recommend decision, admin confirms)</option>
                 <option value="SMART_AUTOMATIC">SMART_AUTOMATIC (Auto-queue safe, human review for doubts)</option>
                 <option value="MANUAL">MANUAL (Bypass AI, all to manual review)</option>
               </select>
-              <span className="text-[11px] text-[#737373] mt-1 block">
+              <span className="text-[11px] text-[#52667D] mt-1 block">
                 Instagram auto-publish remains disabled regardless of AI mode.
               </span>
             </div>
 
             <div>
-              <label className="block font-medium text-[#171717] mb-1">
+              <label className="block font-medium text-[#182637] mb-1">
                 Internal Daily AI Request Budget
               </label>
               <Input
@@ -175,7 +175,7 @@ async function SettingsContent() {
                 max={500}
                 className="h-9 text-xs"
               />
-              <span className="text-[11px] text-[#737373] mt-1 block">
+              <span className="text-[11px] text-[#52667D] mt-1 block">
                 Safety ceiling preventing Free Tier quota spikes. Default: 50 requests/day.
               </span>
             </div>
@@ -183,34 +183,34 @@ async function SettingsContent() {
         </div>
 
         {/* Publishing Rules */}
-        <div className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-5 space-y-4">
-          <div className="flex items-center gap-2 pb-2 border-b border-[#E5E7EB]">
+        <div className="glass-panel-strong rounded-3xl p-5 space-y-4">
+          <div className="flex items-center gap-2 pb-2 border-b border-white/60">
             <InstagramIcon className="w-4 h-4 text-[#2563EB]" />
-            <h2 className="text-sm font-semibold text-[#171717]">
+            <h2 className="text-sm font-semibold text-[#182637]">
               Instagram Publishing Cadence
             </h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
-              <label className="block font-medium text-[#171717] mb-1">
+              <label className="block font-medium text-[#182637] mb-1">
                 Instagram Auto-Publishing Automation
               </label>
               <select
                 name="auto_publish_enabled"
                 defaultValue={settings.auto_publish_enabled ? "true" : "false"}
-                className="w-full h-11 sm:h-9 px-3 text-base sm:text-xs bg-[#FFFFFF] border border-[#E5E7EB] rounded-[10px] text-[#171717] focus:ring-1 focus:ring-[#2563EB]"
+                className="w-full h-11 sm:h-9 px-3 text-base sm:text-xs bg-[#FFFFFF] border border-white/75 rounded-[10px] text-[#182637] focus:ring-1 focus:ring-[#2563EB]"
               >
                 <option value="false">Disabled (Manual trigger only until Phase 04)</option>
                 <option value="true">Enabled (Automated publish at scheduled slots)</option>
               </select>
-              <span className="text-[11px] text-[#737373] mt-1 block">
+              <span className="text-[11px] text-[#52667D] mt-1 block">
                 Kept disabled by default per Phase 02 security requirements.
               </span>
             </div>
 
             <div>
-              <label className="block font-medium text-[#171717] mb-1">
+              <label className="block font-medium text-[#182637] mb-1">
                 Daily Scheduled Slots (Asia/Jakarta)
               </label>
               <Input
@@ -218,13 +218,13 @@ async function SettingsContent() {
                 disabled
                 className="h-9 text-xs"
               />
-              <span className="text-[11px] text-[#737373] mt-1 block">
+              <span className="text-[11px] text-[#52667D] mt-1 block">
                 Fixed publication at 12:00 WIB, 15:00 WIB, and 19:00 WIB.
               </span>
             </div>
 
             <div>
-              <label className="block font-medium text-[#171717] mb-1">
+              <label className="block font-medium text-[#182637] mb-1">
                 Max Carousel Slides per Batch
               </label>
               <Input
@@ -232,16 +232,16 @@ async function SettingsContent() {
                 disabled
                 className="h-9 text-xs"
               />
-              <span className="text-[11px] text-[#737373] mt-1 block">
+              <span className="text-[11px] text-[#52667D] mt-1 block">
                 Maximum 5 messages per Feed carousel.
               </span>
             </div>
 
             <div>
-              <label className="block font-medium text-[#171717] mb-1">
+              <label className="block font-medium text-[#182637] mb-1">
                 Companion Story Automation
               </label>
-              <div className="p-2.5 bg-[#FAFAFA] border border-[#E5E7EB] rounded-lg flex items-center justify-between">
+              <div className="p-2.5 bg-white/60 border border-white/80 rounded-2xl flex items-center justify-between">
                 <span>Auto-publish Story after Feed</span>
                 <span className="font-semibold text-[#2563EB]">
                   {settings.auto_story_enabled ? "Enabled" : "Disabled"}
@@ -252,17 +252,17 @@ async function SettingsContent() {
         </div>
 
         {/* Storage Lifecycle Policies */}
-        <div className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-5 space-y-4">
-          <div className="flex items-center gap-2 pb-2 border-b border-[#E5E7EB]">
+        <div className="glass-panel-strong rounded-3xl p-5 space-y-4">
+          <div className="flex items-center gap-2 pb-2 border-b border-white/60">
             <HardDrive className="w-4 h-4 text-[#2563EB]" />
-            <h2 className="text-sm font-semibold text-[#171717]">
+            <h2 className="text-sm font-semibold text-[#182637]">
               Storage & FIFO Cleanup Targets
             </h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
-              <label className="block font-medium text-[#171717] mb-1">
+              <label className="block font-medium text-[#182637] mb-1">
                 Capacity Threshold
               </label>
               <Input
@@ -270,13 +270,13 @@ async function SettingsContent() {
                 disabled
                 className="h-9 text-xs font-mono"
               />
-              <span className="text-[11px] text-[#737373] mt-1 block">
+              <span className="text-[11px] text-[#52667D] mt-1 block">
                 FIFO cleanup triggers automatically when used storage reaches 95%.
               </span>
             </div>
 
             <div>
-              <label className="block font-medium text-[#171717] mb-1">
+              <label className="block font-medium text-[#182637] mb-1">
                 FIFO Cleanup Target
               </label>
               <Input
@@ -284,7 +284,7 @@ async function SettingsContent() {
                 disabled
                 className="h-9 text-xs font-mono"
               />
-              <span className="text-[11px] text-[#737373] mt-1 block">
+              <span className="text-[11px] text-[#52667D] mt-1 block">
                 Oldest published media purged down to 85% capacity. Never deletes pending jobs.
               </span>
             </div>
@@ -300,14 +300,14 @@ async function SettingsContent() {
       </form>
 
       {/* Social Integrations & Platform Health */}
-      <div className="space-y-4 pt-4 border-t border-[#E5E7EB]">
+      <div className="space-y-4 pt-4 border-t border-white/60">
         <div className="flex items-center gap-2">
           <Share2 className="w-4 h-4 text-[#2563EB]" />
-          <h2 className="text-base font-semibold text-[#171717]">
+          <h2 className="text-base font-semibold text-[#182637]">
             Social Integrations & Publishing Channels
           </h2>
         </div>
-        <p className="text-xs text-[#737373]">
+        <p className="text-xs text-[#52667D]">
           Live connection statuses, token verification, and channel preferences for Instagram (@kampunginggrisfess) and Threads (@kampunginggrisfess).
         </p>
 
@@ -324,7 +324,7 @@ export default function AdminSettingsPage() {
   return (
     <Suspense
       fallback={
-        <div className="p-8 text-center text-sm text-[#737373]">
+        <div className="p-8 text-center text-sm text-[#52667D]">
           Loading settings...
         </div>
       }

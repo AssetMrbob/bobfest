@@ -167,25 +167,25 @@ export function MediaAttachment({
 
       {/* When no file is selected: Minimal attachment selector */}
       {!file && (
-        <div className="flex items-center gap-2 pt-1">
+        <div className="flex items-center gap-2.5 pt-1">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={disabled || uploading}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[#E5E7EB] bg-[#FAFAFA] hover:bg-[#F5F5F5] text-xs font-medium text-[#171717] transition-colors min-h-[44px]"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-white/80 bg-white/70 hover:bg-white/95 text-xs font-semibold text-[#182637] transition-all min-h-[40px] shadow-xs cursor-pointer"
           >
             <ImageIcon className="w-4 h-4 text-[#2563EB]" />
             <span>Tambah foto</span>
           </button>
-          <span className="text-[11px] text-[#A3A3A3]">Maks. 5MB</span>
+          <span className="text-[11px] font-medium text-[#52667D]">Maks. 5 MB</span>
         </div>
       )}
 
       {/* Preview container */}
       {previewUrl && (
-        <div className="relative border border-[#E5E7EB] rounded-lg p-2.5 bg-[#FAFAFA] flex items-center justify-between gap-3">
+        <div className="relative border border-white/80 rounded-2xl p-2.5 bg-white/70 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 overflow-hidden">
-            <div className="w-12 h-12 rounded bg-[#E5E7EB] overflow-hidden flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-xl bg-white/80 overflow-hidden flex items-center justify-center shrink-0">
               {mediaType === "image" ? (
                 <img
                   src={previewUrl}
@@ -193,24 +193,24 @@ export function MediaAttachment({
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <VideoIcon className="w-5 h-5 text-[#737373]" />
+                <VideoIcon className="w-5 h-5 text-[#52667D]" />
               )}
             </div>
 
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium text-[#171717] truncate">
+              <p className="text-xs font-semibold text-[#182637] truncate">
                 {file?.name}
               </p>
-              <div className="flex items-center gap-2 text-[11px] text-[#737373]">
+              <div className="flex items-center gap-2 text-[11px] text-[#52667D]">
                 <span>{(file?.size ? (file.size / 1024).toFixed(0) : "0")} KB</span>
                 {uploading && (
                   <span className="inline-flex items-center gap-1 text-[#2563EB]">
                     <Loader2 className="w-3 h-3 animate-spin" />
-                    Uploading ({uploadProgress}%)
+                    Mengunggah ({uploadProgress}%)
                   </span>
                 )}
                 {!uploading && !error && (
-                  <span className="text-[#16A34A] font-medium">Ready</span>
+                  <span className="text-emerald-600 font-semibold">Siap</span>
                 )}
               </div>
             </div>
@@ -220,8 +220,8 @@ export function MediaAttachment({
             type="button"
             onClick={handleRemove}
             disabled={disabled}
-            className="p-2 text-[#737373] hover:text-[#DC2626] rounded-md min-h-[44px] min-w-[44px] flex items-center justify-center"
-            aria-label="Remove attachment"
+            className="p-2 text-[#52667D] hover:text-red-600 rounded-full min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
+            aria-label="Hapus foto"
           >
             <X className="w-4 h-4" />
           </button>
@@ -230,8 +230,8 @@ export function MediaAttachment({
 
       {/* Error alert */}
       {error && (
-        <div className="p-2.5 bg-[#FEF2F2] border border-[#FEE2E2] rounded-lg text-xs text-[#991B1B] flex items-start gap-2">
-          <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#DC2626]" />
+        <div className="p-2.5 bg-red-500/12 border border-red-500/25 rounded-2xl text-xs font-medium text-red-700 flex items-start gap-2">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-red-600" />
           <div className="flex-1">
             <p>{error}</p>
           </div>

@@ -167,6 +167,8 @@ export async function getTemplateAssetPreviewUrls(params: {
 export async function saveCustomTemplate(template: CustomTemplate): Promise<{
   success: boolean;
   templateId?: string;
+  template?: CustomTemplate;
+  conflict?: boolean;
   error?: string;
 }> {
   await assertAdminSession();
@@ -178,46 +180,88 @@ export async function saveCustomTemplate(template: CustomTemplate): Promise<{
 
   const adminClient = createAdminSupabaseClient();
 
-  // If active is true, deactivate other templates in the same category
-  if (template.is_active) {
-    await adminClient
+  const isDefaultId = !template.id || template.id.includes("default");
+
+  if (!isDefaultId) {
+    const { data: existing, error: fetchErr } = await adminClient
       .from("templates")
-      .update({ is_active: false })
-      .eq("category", template.category);
+      .select("id, version, is_active, category")
+      .eq("id", template.id)
+      .maybeSingle();
+
+    if (fetchErr) {
+      return { success: false, error: fetchErr.message };
+    }
+
+    if (existing && existing.version !== template.version) {
+      return {
+        success: false,
+        conflict: true,
+        error: "Template sudah diperbarui di sesi lain. Muat ulang halaman sebelum menyimpan.",
+      };
+    }
+
+    if (existing?.is_active && template.is_active === false) {
+      const { count } = await adminClient
+        .from("templates")
+        .select("id", { count: "exact", head: true })
+        .eq("category", template.category)
+        .eq("is_active", true)
+        .neq("id", template.id);
+
+      if (!count || count === 0) {
+        return {
+          success: false,
+          error: "Harus ada minimal satu template aktif untuk kategori ini.",
+        };
+      }
+    }
   }
 
-  const isDefaultId = template.id.includes("default");
   const persistedLayoutConfig = {
     ...template.layout_config,
     overlay_storage_path: template.overlay_storage_path ?? null,
   };
 
-  const { data, error } = await adminClient
-    .from("templates")
-    .upsert({
-      id: isDefaultId ? undefined : template.id,
-      name: template.name,
-      category: template.category,
-      dimensions: template.dimensions as unknown as Json,
-      background_storage_path: template.background_storage_path,
-      font_family: template.font_family,
-      font_file_path: template.font_file_path,
-      font_size_min: template.font_size_min,
-      font_size_max: template.font_size_max,
-      text_color: template.text_color,
-      line_height: template.line_height,
-      letter_spacing: template.letter_spacing,
-      vertical_align: template.vertical_align,
-      layout_config: persistedLayoutConfig as unknown as Json,
-      is_active: template.is_active,
-      version: template.version + 1,
-      updated_at: new Date().toISOString(),
-    })
-    .select()
-    .single();
+  const nextVersion = isDefaultId ? 1 : (template.version || 1) + 1;
+  const payload = {
+    name: template.name,
+    category: template.category,
+    dimensions: template.dimensions as unknown as Json,
+    background_storage_path: template.background_storage_path,
+    font_family: template.font_family,
+    font_file_path: template.font_file_path,
+    font_size_min: template.font_size_min,
+    font_size_max: template.font_size_max,
+    text_color: template.text_color,
+    line_height: template.line_height,
+    letter_spacing: template.letter_spacing,
+    vertical_align: template.vertical_align,
+    layout_config: persistedLayoutConfig as unknown as Json,
+    is_active: template.is_active,
+    version: nextVersion,
+    updated_at: new Date().toISOString(),
+  };
+
+  const { data, error } = isDefaultId
+    ? await adminClient.from("templates").insert(payload).select().single()
+    : await adminClient
+        .from("templates")
+        .upsert({ id: template.id, ...payload }, { onConflict: "id" })
+        .select()
+        .single();
 
   if (error || !data) {
     return { success: false, error: error?.message || "Failed to persist template." };
+  }
+
+  // Only deactivate other templates in the same category AFTER saving succeeds
+  if (data.is_active) {
+    await adminClient
+      .from("templates")
+      .update({ is_active: false })
+      .eq("category", data.category)
+      .neq("id", data.id);
   }
 
   // Create immutable template version snapshot
@@ -227,12 +271,19 @@ export async function saveCustomTemplate(template: CustomTemplate): Promise<{
     snapshot: data,
   });
 
+  const savedRaw = data as unknown as CustomTemplate;
+  const layoutObj = savedRaw.layout_config as unknown as { overlay_storage_path?: string | null };
+  const mappedSaved: CustomTemplate = {
+    ...savedRaw,
+    overlay_storage_path: savedRaw.overlay_storage_path ?? layoutObj?.overlay_storage_path ?? null,
+  };
+
   revalidatePath("/admin/templates");
-  return { success: true, templateId: data.id };
+  return { success: true, templateId: data.id, template: mappedSaved };
 }
 
 /**
- * Fetches all templates from database.
+ * Fetches all templates from database, prioritizing active templates first.
  */
 export async function getCustomTemplates(): Promise<{
   templates: CustomTemplate[];
@@ -243,7 +294,8 @@ export async function getCustomTemplates(): Promise<{
   const { data, error } = await adminClient
     .from("templates")
     .select("*")
-    .order("created_at", { ascending: false });
+    .order("is_active", { ascending: false })
+    .order("updated_at", { ascending: false });
 
   if (error) {
     return { templates: [], error: error.message };

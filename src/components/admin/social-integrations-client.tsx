@@ -222,28 +222,28 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
       {/* Platform Connection Health Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Instagram Unified Login Card */}
-        <div className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-5 space-y-4">
-          <div className="flex items-center justify-between pb-2 border-b border-[#E5E7EB]">
+        <div className="glass-panel-strong rounded-3xl p-5 space-y-4">
+          <div className="flex items-center justify-between pb-2 border-b border-white/60">
             <div className="flex items-center gap-2">
               <InstagramIcon className="w-4 h-4 text-[#2563EB]" />
-              <h3 className="text-sm font-semibold text-[#171717]">Instagram Unified Login</h3>
+              <h3 className="text-sm font-semibold text-[#182637]">Instagram Unified Login</h3>
             </div>
-            <span className="text-[11px] font-mono text-[#737373] bg-[#FAFAFA] px-2 py-0.5 rounded border border-[#E5E7EB]">
+            <span className="text-[11px] font-mono text-[#52667D] bg-[#FAFAFA] px-2 py-0.5 rounded border border-white/75">
               v21.0
             </span>
           </div>
 
           <div className="space-y-2 text-xs">
             <div className="flex justify-between py-1 border-b border-[#F5F5F5]">
-              <span className="text-[#737373]">Target Username:</span>
-              <span className="font-semibold text-[#171717]">@{brandSettings.instagram_username || "kampunginggrisfess"}</span>
+              <span className="text-[#52667D]">Target Username:</span>
+              <span className="font-semibold text-[#182637]">@{brandSettings.instagram_username || "kampunginggrisfess"}</span>
             </div>
             <div className="flex justify-between py-1 border-b border-[#F5F5F5]">
-              <span className="text-[#737373]">Account ID:</span>
-              <span className="font-mono text-[#171717]">17841480301270114</span>
+              <span className="text-[#52667D]">Account ID:</span>
+              <span className="font-mono text-[#182637]">17841480301270114</span>
             </div>
             <div className="flex justify-between py-1 border-b border-[#F5F5F5]">
-              <span className="text-[#737373]">Required Scope:</span>
+              <span className="text-[#52667D]">Required Scope:</span>
               <span className="font-mono text-[#2563EB]">instagram_content_publish</span>
             </div>
           </div>
@@ -304,28 +304,28 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
         </div>
 
         {/* Threads Official API Card */}
-        <div className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-5 space-y-4">
-          <div className="flex items-center justify-between pb-2 border-b border-[#E5E7EB]">
+        <div className="glass-panel-strong rounded-3xl p-5 space-y-4">
+          <div className="flex items-center justify-between pb-2 border-b border-white/60">
             <div className="flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-[#2563EB]" />
-              <h3 className="text-sm font-semibold text-[#171717]">Threads Official API</h3>
+              <h3 className="text-sm font-semibold text-[#182637]">Threads Official API</h3>
             </div>
-            <span className="text-[11px] font-mono text-[#737373] bg-[#FAFAFA] px-2 py-0.5 rounded border border-[#E5E7EB]">
+            <span className="text-[11px] font-mono text-[#52667D] bg-[#FAFAFA] px-2 py-0.5 rounded border border-white/75">
               v1.0
             </span>
           </div>
 
           <div className="space-y-2 text-xs">
             <div className="flex justify-between py-1 border-b border-[#F5F5F5]">
-              <span className="text-[#737373]">Target Username:</span>
-              <span className="font-semibold text-[#171717]">@{brandSettings.threads_username || "kampunginggrisfess"}</span>
+              <span className="text-[#52667D]">Target Username:</span>
+              <span className="font-semibold text-[#182637]">@{brandSettings.threads_username || "kampunginggrisfess"}</span>
             </div>
             <div className="flex justify-between py-1 border-b border-[#F5F5F5]">
-              <span className="text-[#737373]">User ID:</span>
-              <span className="font-mono text-[#171717]">29202039439462395</span>
+              <span className="text-[#52667D]">User ID:</span>
+              <span className="font-mono text-[#182637]">29202039439462395</span>
             </div>
             <div className="flex justify-between py-1 border-b border-[#F5F5F5]">
-              <span className="text-[#737373]">Token Type:</span>
+              <span className="text-[#52667D]">Token Type:</span>
               <span className="font-mono text-[#2563EB]">Long-Lived (60 days)</span>
             </div>
           </div>
@@ -400,11 +400,11 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
       </div>
 
       {/* Dynamic Brand & Identity Settings */}
-      <form onSubmit={handleSaveBrandSettings} className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-5 space-y-4">
-        <div className="flex items-center justify-between pb-2 border-b border-[#E5E7EB]">
+      <form onSubmit={handleSaveBrandSettings} className="glass-panel-strong rounded-3xl p-5 space-y-4">
+        <div className="flex items-center justify-between pb-2 border-b border-white/60">
           <div className="flex items-center gap-2">
             <Palette className="w-4 h-4 text-[#2563EB]" />
-            <h3 className="text-sm font-semibold text-[#171717]">Brand Identity & Dynamic Profile Settings</h3>
+            <h3 className="text-sm font-semibold text-[#182637]">Brand Identity & Dynamic Profile Settings</h3>
           </div>
           {brandSuccess && (
             <span className="text-xs text-[#16A34A] font-medium flex items-center gap-1">
@@ -415,7 +415,7 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
           <div>
-            <label className="block text-[#171717] font-medium mb-1">Brand Name</label>
+            <label className="block text-[#182637] font-medium mb-1">Brand Name</label>
             <Input
               value={brandSettings.brand_name}
               onChange={(e) => setBrandSettings({ ...brandSettings, brand_name: e.target.value })}
@@ -423,7 +423,7 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
             />
           </div>
           <div>
-            <label className="block text-[#171717] font-medium mb-1">Short Brand Name / Wordmark</label>
+            <label className="block text-[#182637] font-medium mb-1">Short Brand Name / Wordmark</label>
             <Input
               value={brandSettings.short_brand_name}
               onChange={(e) => setBrandSettings({ ...brandSettings, short_brand_name: e.target.value })}
@@ -431,7 +431,7 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
             />
           </div>
           <div>
-            <label className="block text-[#171717] font-medium mb-1">Tagline</label>
+            <label className="block text-[#182637] font-medium mb-1">Tagline</label>
             <Input
               value={brandSettings.tagline}
               onChange={(e) => setBrandSettings({ ...brandSettings, tagline: e.target.value })}
@@ -439,7 +439,7 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
             />
           </div>
           <div>
-            <label className="block text-[#171717] font-medium mb-1">Managed By Statement</label>
+            <label className="block text-[#182637] font-medium mb-1">Managed By Statement</label>
             <Input
               value={brandSettings.managed_by}
               onChange={(e) => setBrandSettings({ ...brandSettings, managed_by: e.target.value })}
@@ -447,7 +447,7 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
             />
           </div>
           <div>
-            <label className="block text-[#171717] font-medium mb-1">Instagram Username</label>
+            <label className="block text-[#182637] font-medium mb-1">Instagram Username</label>
             <Input
               value={brandSettings.instagram_username}
               onChange={(e) => setBrandSettings({ ...brandSettings, instagram_username: e.target.value })}
@@ -455,7 +455,7 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
             />
           </div>
           <div>
-            <label className="block text-[#171717] font-medium mb-1">Instagram Profile URL</label>
+            <label className="block text-[#182637] font-medium mb-1">Instagram Profile URL</label>
             <Input
               value={brandSettings.instagram_url}
               onChange={(e) => setBrandSettings({ ...brandSettings, instagram_url: e.target.value })}
@@ -463,7 +463,7 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
             />
           </div>
           <div>
-            <label className="block text-[#171717] font-medium mb-1">Threads Username</label>
+            <label className="block text-[#182637] font-medium mb-1">Threads Username</label>
             <Input
               value={brandSettings.threads_username}
               onChange={(e) => setBrandSettings({ ...brandSettings, threads_username: e.target.value })}
@@ -471,7 +471,7 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
             />
           </div>
           <div>
-            <label className="block text-[#171717] font-medium mb-1">Threads Profile URL</label>
+            <label className="block text-[#182637] font-medium mb-1">Threads Profile URL</label>
             <Input
               value={brandSettings.threads_url}
               onChange={(e) => setBrandSettings({ ...brandSettings, threads_url: e.target.value })}
@@ -479,7 +479,7 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="block text-[#171717] font-medium mb-1">Footer Text / Community Positioning</label>
+            <label className="block text-[#182637] font-medium mb-1">Footer Text / Community Positioning</label>
             <Input
               value={brandSettings.footer_text}
               onChange={(e) => setBrandSettings({ ...brandSettings, footer_text: e.target.value })}
@@ -487,12 +487,12 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="block text-[#171717] font-medium mb-1">Default Publication Caption Template</label>
+            <label className="block text-[#182637] font-medium mb-1">Default Publication Caption Template</label>
             <textarea
               value={brandSettings.default_caption}
               onChange={(e) => setBrandSettings({ ...brandSettings, default_caption: e.target.value })}
               rows={3}
-              className="w-full p-2.5 text-xs bg-[#FFFFFF] border border-[#E5E7EB] rounded-[10px] text-[#171717] focus:ring-1 focus:ring-[#2563EB]"
+              className="w-full p-2.5 text-xs bg-[#FFFFFF] border border-white/75 rounded-[10px] text-[#182637] focus:ring-1 focus:ring-[#2563EB]"
             />
           </div>
         </div>
@@ -509,11 +509,11 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
       </form>
 
       {/* Multi-Platform Publishing Channel Preferences */}
-      <form onSubmit={handleSavePreferences} className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-5 space-y-4">
-        <div className="flex items-center justify-between pb-2 border-b border-[#E5E7EB]">
+      <form onSubmit={handleSavePreferences} className="glass-panel-strong rounded-3xl p-5 space-y-4">
+        <div className="flex items-center justify-between pb-2 border-b border-white/60">
           <div className="flex items-center gap-2">
             <Send className="w-4 h-4 text-[#2563EB]" />
-            <h3 className="text-sm font-semibold text-[#171717]">Publishing Channel Preferences</h3>
+            <h3 className="text-sm font-semibold text-[#182637]">Publishing Channel Preferences</h3>
           </div>
           {saveSuccess && (
             <span className="text-xs text-[#16A34A] font-medium flex items-center gap-1">
@@ -524,9 +524,9 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
           {/* Instagram Feed */}
-          <div className="p-3 bg-[#FAFAFA] border border-[#E5E7EB] rounded-lg space-y-2">
+          <div className="p-3 bg-white/60 border border-white/80 rounded-2xl space-y-2">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-[#171717]">Instagram Feed</span>
+              <span className="font-semibold text-[#182637]">Instagram Feed</span>
               <input
                 type="checkbox"
                 checked={igFeed}
@@ -534,15 +534,15 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
                 className="w-4 h-4 text-[#2563EB] rounded cursor-pointer"
               />
             </div>
-            <p className="text-[11px] text-[#737373]">
+            <p className="text-[11px] text-[#52667D]">
               Publish approved 1080×1350px rendered template assets as Feed post or 2-slide carousel.
             </p>
           </div>
 
           {/* Instagram Companion Story */}
-          <div className="p-3 bg-[#FAFAFA] border border-[#E5E7EB] rounded-lg space-y-2">
+          <div className="p-3 bg-white/60 border border-white/80 rounded-2xl space-y-2">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-[#171717]">Instagram Companion Story</span>
+              <span className="font-semibold text-[#182637]">Instagram Companion Story</span>
               <input
                 type="checkbox"
                 checked={igStory && igFeed}
@@ -551,15 +551,15 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
                 className="w-4 h-4 text-[#2563EB] rounded cursor-pointer disabled:opacity-50"
               />
             </div>
-            <p className="text-[11px] text-[#737373]">
+            <p className="text-[11px] text-[#52667D]">
               Publish 1080×1920px Story asset strictly after Feed succeeds. Disabled if Feed is off.
             </p>
           </div>
 
           {/* Threads Main Post */}
-          <div className="p-3 bg-[#FAFAFA] border border-[#E5E7EB] rounded-lg space-y-2">
+          <div className="p-3 bg-white/60 border border-white/80 rounded-2xl space-y-2">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-[#171717]">Threads Main Post</span>
+              <span className="font-semibold text-[#182637]">Threads Main Post</span>
               <input
                 type="checkbox"
                 checked={threadsEnabled}
@@ -567,15 +567,15 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
                 className="w-4 h-4 text-[#2563EB] rounded cursor-pointer"
               />
             </div>
-            <p className="text-[11px] text-[#737373]">
+            <p className="text-[11px] text-[#52667D]">
               Publish Slide 1 approved message text to Threads independently.
             </p>
           </div>
 
           {/* Threads Continuation Reply */}
-          <div className="p-3 bg-[#FAFAFA] border border-[#E5E7EB] rounded-lg space-y-2">
+          <div className="p-3 bg-white/60 border border-white/80 rounded-2xl space-y-2">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-[#171717]">Threads Slide 2 Reply</span>
+              <span className="font-semibold text-[#182637]">Threads Slide 2 Reply</span>
               <input
                 type="checkbox"
                 checked={threadsReply && threadsEnabled}
@@ -584,23 +584,23 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
                 className="w-4 h-4 text-[#2563EB] rounded cursor-pointer disabled:opacity-50"
               />
             </div>
-            <p className="text-[11px] text-[#737373]">
+            <p className="text-[11px] text-[#52667D]">
               Publish Slide 2 as a threaded continuation reply to Slide 1.
             </p>
           </div>
         </div>
 
         {/* Threads Text Options */}
-        <div className="pt-2 border-t border-[#E5E7EB] space-y-3 text-xs">
+        <div className="pt-2 border-t border-white/60 space-y-3 text-xs">
           <div>
-            <h4 className="font-medium text-[#171717]">Threads Text Formatting Options</h4>
-            <p className="text-[11px] text-[#737373] mt-0.5">
+            <h4 className="font-medium text-[#182637]">Threads Text Formatting Options</h4>
+            <p className="text-[11px] text-[#52667D] mt-0.5">
               Default: Clean, natural approved message published directly with zero automated branding prefixes, slide labels, or continuation headers.
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[#737373] mb-1">Optional Administrator Prefix</label>
+              <label className="block text-[#52667D] mb-1">Optional Administrator Prefix</label>
               <Input
                 value={threadsPrefix}
                 onChange={(e) => setThreadsPrefix(e.target.value)}
@@ -609,7 +609,7 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
               />
             </div>
             <div>
-              <label className="block text-[#737373] mb-1">Optional Administrator Suffix / Hashtags</label>
+              <label className="block text-[#52667D] mb-1">Optional Administrator Suffix / Hashtags</label>
               <Input
                 value={threadsSuffix}
                 onChange={(e) => setThreadsSuffix(e.target.value)}
@@ -626,7 +626,7 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
               onChange={(e) => setThreadsShowRefCode(e.target.checked)}
               className="w-4 h-4 text-[#2563EB] rounded cursor-pointer"
             />
-            <label htmlFor="threadsShowRef" className="text-[#171717] cursor-pointer">
+            <label htmlFor="threadsShowRef" className="text-[#182637] cursor-pointer">
               Include Menfess Tracking Code (e.g. #KI-ABC123) in Threads payload
             </label>
           </div>

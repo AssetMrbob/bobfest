@@ -15,11 +15,11 @@ export function AdminLayoutShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen flex bg-[#FFFFFF] text-[#171717]">
+    <div className="liquid-bg-admin min-h-dvh flex text-[#182637] p-0 md:p-4 md:gap-4">
       <AdminSidebar />
-      <div className="flex-1 flex flex-col min-w-0 pb-16 md:pb-0">
+      <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0 gap-3 md:gap-4">
         <AdminNavbar />
-        <main className="flex-1 p-3.5 sm:p-6 max-w-6xl w-full mx-auto">
+        <main className="flex-1 px-3.5 sm:px-4 md:px-0 py-1 max-w-6xl w-full mx-auto">
           {children}
         </main>
         <AdminBottomNav />

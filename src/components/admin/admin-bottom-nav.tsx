@@ -19,7 +19,7 @@ export function AdminBottomNav() {
 
   return (
     <nav
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FFFFFF] border-t border-[#E5E7EB] px-2 pb-[env(safe-area-inset-bottom,0px)]"
+      className="md:hidden fixed bottom-3 left-3 right-3 z-40 glass-panel-strong rounded-full px-2 pb-[env(safe-area-inset-bottom,0px)]"
       aria-label="Mobile Navigation"
     >
       <div className="flex items-center justify-around h-14">
@@ -32,12 +32,12 @@ export function AdminBottomNav() {
               key={item.href}
               href={item.href}
               className={cn(
-                "flex flex-col items-center justify-center flex-1 h-full min-h-[44px] min-w-[44px] transition-colors",
-                isActive ? "text-[#2563EB]" : "text-[#737373] hover:text-[#171717]"
+                "flex flex-col items-center justify-center flex-1 h-full min-h-[44px] min-w-[44px] rounded-full transition-colors",
+                isActive ? "text-[#2563EB] font-semibold" : "text-[#52667D] hover:text-[#182637]"
               )}
             >
               <Icon className="w-5 h-5" />
-              <span className="text-[10px] font-medium tracking-tight mt-0.5">
+              <span className="text-[10px] font-semibold tracking-tight mt-0.5">
                 {item.label}
               </span>
             </Link>
