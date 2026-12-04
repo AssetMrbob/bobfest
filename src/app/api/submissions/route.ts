@@ -12,13 +12,25 @@ import {
 } from "@/lib/security/rate-limit";
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { processSubmissionModeration } from "@/lib/gemini/moderation-worker";
 import { generateTrackingToken, hashTrackingToken } from "@/lib/security/tracking-token";
 import { estimatePublicationSchedule } from "@/lib/publishing/queue-estimator";
 
+interface IncomingMediaAttachment {
+  reservationToken: string;
+  storagePath: string;
+  mimeType: string;
+  mediaType?: string;
+}
+
+interface IncomingSlide {
+  slideOrder: number;
+  message: string;
+  mediaAttachment?: IncomingMediaAttachment;
+}
+
 export async function POST(request: NextRequest) {
   try {
-    // 1. Verify that database is configured; fail closed with 503 if unconfigured
+    // 1. Verify database configuration; fail closed with 503 if unconfigured
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const secretKey =
       process.env.SUPABASE_SECRET_KEY ||
@@ -26,7 +38,7 @@ export async function POST(request: NextRequest) {
 
     if (!supabaseUrl || !secretKey || supabaseUrl.includes("placeholder") || supabaseUrl.includes("your-project")) {
       return NextResponse.json(
-        { error: "Submission service is currently unavailable. Database connection is not configured." },
+        { error: "Layanan sedang tidak tersedia. Silakan coba beberapa saat lagi." },
         { status: 503 }
       );
     }
@@ -35,7 +47,7 @@ export async function POST(request: NextRequest) {
     const contentLength = request.headers.get("content-length");
     if (contentLength && parseInt(contentLength, 10) > 10240) {
       return NextResponse.json(
-        { error: "Payload exceeds maximum allowed size (10KB)." },
+        { error: "Ukuran pesan terlalu besar." },
         { status: 413 }
       );
     }
@@ -43,24 +55,12 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== "object") {
       return NextResponse.json(
-        { error: "Invalid JSON payload." },
+        { error: "Format data tidak valid. Silakan muat ulang halaman." },
         { status: 400 }
       );
     }
 
     const { message, recipient, turnstileToken, idempotencyKey, mediaAttachment, slides } = body;
-
-    // Support both multi-slide (slides array) and legacy single message
-    interface IncomingSlide {
-      slideOrder: number;
-      message: string;
-      mediaAttachment?: {
-        reservationToken: string;
-        storagePath: string;
-        mimeType: string;
-        mediaType?: string;
-      };
-    }
 
     const rawSlides: IncomingSlide[] = Array.isArray(slides) && slides.length > 0
       ? slides
@@ -68,63 +68,29 @@ export async function POST(request: NextRequest) {
 
     if (rawSlides.length > 2) {
       return NextResponse.json(
-        { error: "Maximum 2 slides allowed per submission." },
+        { error: "Maksimal 2 slide untuk setiap Fess." },
         { status: 400 }
       );
     }
-    if (mediaAttachment) {
-      if (
-        typeof mediaAttachment !== "object" ||
-        !mediaAttachment.reservationToken ||
-        !mediaAttachment.storagePath ||
-        !mediaAttachment.mimeType
-      ) {
-        return NextResponse.json(
-          { error: "Invalid media attachment payload." },
-          { status: 400 }
-        );
+
+    // Validate media attachment shapes on all slides upfront (CPU-only)
+    for (let i = 0; i < rawSlides.length; i++) {
+      const m = rawSlides[i].mediaAttachment;
+      if (m) {
+        if (typeof m !== "object" || !m.reservationToken || !m.storagePath || !m.mimeType) {
+          return NextResponse.json(
+            { error: `Lampiran foto pada slide ${i + 1} tidak valid. Silakan unggah ulang.` },
+            { status: 400 }
+          );
+        }
       }
     }
 
-    // 3. Client identification (HMAC-SHA256 with server secret, never storing raw IP)
-    const forwardedFor = request.headers.get("x-forwarded-for") || "";
-    const ip = forwardedFor.split(",")[0].trim() || "127.0.0.1";
-    const userAgent = request.headers.get("user-agent") || "unknown";
-    const clientHmac = getClientHmac(ip, userAgent);
-
-    // Initialize privileged admin client for server-side evaluation
-    const supabase = createAdminSupabaseClient();
-
-    // 4. Persistent Database-Backed Rate Limiting
-    const rateLimit = await checkRateLimitPersistent(supabase, clientHmac, 5, 10);
-    if (!rateLimit.success) {
-      return NextResponse.json(
-        {
-          error: `Too many submissions. Please wait ${rateLimit.resetSeconds} seconds before trying again.`,
-        },
-        {
-          status: 429,
-          headers: {
-            "Retry-After": rateLimit.resetSeconds.toString(),
-          },
-        }
-      );
-    }
-
-    // 5. Cloudflare Turnstile bot verification
-    const turnstileCheck = await verifyTurnstileToken(turnstileToken, ip);
-    if (!turnstileCheck.success) {
-      return NextResponse.json(
-        { error: turnstileCheck.message },
-        { status: 403 }
-      );
-    }
-
-    // 6. Content Validation & Normalization for all slides
+    // 3. Content Validation & Normalization (pure CPU, <1ms)
     const validatedSlides: Array<{
       slideOrder: number;
       normalizedMessage: string;
-      mediaAttachment?: IncomingSlide["mediaAttachment"];
+      mediaAttachment?: IncomingMediaAttachment;
     }> = [];
 
     let combinedMessage = "";
@@ -149,7 +115,12 @@ export async function POST(request: NextRequest) {
     const firstSlideNormalized = validatedSlides[0].normalizedMessage;
     const normalizedRecipient = validateAndNormalizeContent(firstSlideNormalized, recipient).normalizedRecipient;
 
-    // 7. Persistent Idempotency Check (prevent duplicate inserts on network retries)
+    // 4. Client identification (HMAC-SHA256 with server secret, never storing raw IP)
+    const forwardedFor = request.headers.get("x-forwarded-for") || "";
+    const ip = forwardedFor.split(",")[0].trim() || "127.0.0.1";
+    const userAgent = request.headers.get("user-agent") || "unknown";
+    const clientHmac = getClientHmac(ip, userAgent);
+
     const effectiveIdempotencyKey =
       typeof idempotencyKey === "string" && idempotencyKey.length > 0
         ? idempotencyKey
@@ -157,26 +128,56 @@ export async function POST(request: NextRequest) {
             .update(`${clientHmac}:${combinedMessage}:${normalizedRecipient || ""}`)
             .digest("hex");
 
-    const existingPublicCode = await checkIdempotencyPersistent(supabase, effectiveIdempotencyKey);
+    const supabase = createAdminSupabaseClient();
+
+    // 5. Concurrent Pre-Checks: Rate Limit, Turnstile, Idempotency, App Settings
+    const [rateLimit, turnstileCheck, existingPublicCode, settingsRes] = await Promise.all([
+      checkRateLimitPersistent(supabase, clientHmac, 5, 10),
+      verifyTurnstileToken(turnstileToken, ip),
+      checkIdempotencyPersistent(supabase, effectiveIdempotencyKey),
+      supabase
+        .from("app_settings")
+        .select("accept_submissions, max_message_length")
+        .eq("id", "global")
+        .maybeSingle(),
+    ]);
+
+    if (!rateLimit.success) {
+      return NextResponse.json(
+        {
+          error: `Terlalu banyak pengiriman. Mohon tunggu ${rateLimit.resetSeconds} detik sebelum mencoba lagi.`,
+        },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": rateLimit.resetSeconds.toString(),
+          },
+        }
+      );
+    }
+
+    if (!turnstileCheck.success) {
+      return NextResponse.json(
+        { error: "Verifikasi keamanan gagal atau kedaluwarsa. Silakan centang ulang verifikasi." },
+        { status: 403 }
+      );
+    }
+
     if (existingPublicCode) {
       return NextResponse.json({
         success: true,
         publicCode: existingPublicCode,
-        message: "Your message is awaiting moderation.",
+        trackingToken: null,
+        status: "pending",
+        message: "Fess kamu sudah masuk dan sedang diperiksa.",
         isDuplicate: true,
       });
     }
 
-    // 8. Verify app_settings allows incoming submissions
-    const { data: settings } = await supabase
-      .from("app_settings")
-      .select("accept_submissions, max_message_length")
-      .eq("id", "global")
-      .maybeSingle();
-
+    const settings = settingsRes.data;
     if (settings && !settings.accept_submissions) {
       return NextResponse.json(
-        { error: "Submissions are currently paused by administration." },
+        { error: "Pengiriman Fess sedang ditutup sementara oleh admin." },
         { status: 503 }
       );
     }
@@ -185,7 +186,7 @@ export async function POST(request: NextRequest) {
     const rawTrackingToken = generateTrackingToken();
     const trackingTokenHash = hashTrackingToken(rawTrackingToken);
 
-    // 9. Real Database Insertion (with tracking_token_hash and backward-compatible fallback)
+    // 6. Persist submission row (with rollout-safe fallback if tracking_token_hash not yet migrated)
     const insertPayload = {
       public_code: publicCode,
       recipient: normalizedRecipient || null,
@@ -202,19 +203,17 @@ export async function POST(request: NextRequest) {
       .select("id, public_code, created_at")
       .single();
 
-    // Backward-compatible fallback if database migration has not been executed yet
     if (dbError && dbError.message && dbError.message.includes("tracking_token_hash")) {
       trackingTokenPersisted = false;
-      const fallbackPayload = {
-        public_code: publicCode,
-        recipient: normalizedRecipient || null,
-        message: firstSlideNormalized,
-        status: "pending" as const,
-        moderation_status: "unreviewed",
-      };
       const fallback = await supabase
         .from("submissions")
-        .insert(fallbackPayload)
+        .insert({
+          public_code: publicCode,
+          recipient: normalizedRecipient || null,
+          message: firstSlideNormalized,
+          status: "pending" as const,
+          moderation_status: "unreviewed",
+        })
         .select("id, public_code, created_at")
         .single();
       inserted = fallback.data;
@@ -224,124 +223,158 @@ export async function POST(request: NextRequest) {
     if (dbError || !inserted) {
       console.error("Database submission error:", dbError);
       return NextResponse.json(
-        { error: "Failed to persist submission to database. Please try again later." },
+        { error: "Gagal menyimpan Fess. Silakan coba beberapa saat lagi." },
         { status: 500 }
       );
     }
 
-    // 9a. Persist slides into submission_slides table if table is active
-    for (const s of validatedSlides) {
-      try {
-        await supabase.from("submission_slides").insert({
-          submission_id: inserted.id,
-          slide_order: s.slideOrder,
-          message: s.normalizedMessage,
-        });
-      } catch (slideErr) {
-        console.warn("Non-fatal slide persistence notice:", slideErr);
+    // 7. Batch insert slides in a single query
+    const slideIdByOrder = new Map<number, string>();
+    try {
+      const { data: insertedSlides } = await supabase
+        .from("submission_slides")
+        .insert(
+          validatedSlides.map((s) => ({
+            submission_id: inserted.id,
+            slide_order: s.slideOrder,
+            message: s.normalizedMessage,
+          }))
+        )
+        .select("id, slide_order");
+
+      if (insertedSlides) {
+        for (const row of insertedSlides) {
+          slideIdByOrder.set(row.slide_order, row.id);
+        }
       }
+    } catch (slideErr) {
+      console.warn("Non-fatal slide batch persistence notice:", slideErr);
     }
 
-    // 9b. Finalize and verify media attachment if present
-    if (mediaAttachment) {
+    // 8. Verify & finalize media attachments concurrently per slide (fail-closed with rollback)
+    const slidesWithMedia = validatedSlides.filter((s) => Boolean(s.mediaAttachment));
+    if (slidesWithMedia.length > 0) {
       try {
-        const targetBucket = mediaAttachment.mediaType === "video" ? "bobfess-videos" : "bobfess-images";
-        const { data: objectMeta, error: metaError } = await supabase.storage
-          .from(targetBucket)
-          .list(mediaAttachment.storagePath.split("/").slice(0, -1).join("/"), {
-            search: mediaAttachment.storagePath.split("/").pop(),
-          });
+        const mediaResults = await Promise.all(
+          slidesWithMedia.map(async (s) => {
+            const m = s.mediaAttachment!;
+            const targetBucket = m.mediaType === "video" ? "bobfess-videos" : "bobfess-images";
+            const folder = m.storagePath.split("/").slice(0, -1).join("/");
+            const fileName = m.storagePath.split("/").pop();
 
-        const targetFile = objectMeta?.[0];
-        const actualBytes = targetFile?.metadata?.size;
+            const { data: objectMeta, error: metaError } = await supabase.storage
+              .from(targetBucket)
+              .list(folder, { search: fileName });
 
-        if (metaError || !targetFile || !actualBytes || actualBytes <= 0) {
-          // Object not found in storage or 0 bytes - rollback submission
-          await supabase.from("submissions").delete().eq("id", inserted.id);
-          await supabase.rpc("release_storage_reservation_atomic", {
-            p_token: mediaAttachment.reservationToken,
-          });
-          return NextResponse.json(
-            { error: "Uploaded media file could not be verified in storage." },
-            { status: 400 }
-          );
-        }
+            const targetFile = objectMeta?.[0];
+            const actualBytes = targetFile?.metadata?.size;
 
-        // Finalize atomic reservation
-        const { data: finalizeData, error: finalizeErr } = await supabase.rpc(
-          "finalize_storage_reservation_atomic",
-          {
-            p_token: mediaAttachment.reservationToken,
-            p_actual_bytes: actualBytes,
-          }
+            if (metaError || !targetFile || !actualBytes || actualBytes <= 0) {
+              await supabase.rpc("release_storage_reservation_atomic", {
+                p_token: m.reservationToken,
+              });
+              return { ok: false, error: "Foto lampiran tidak ditemukan. Silakan unggah ulang." };
+            }
+
+            const { data: finalizeData, error: finalizeErr } = await supabase.rpc(
+              "finalize_storage_reservation_atomic",
+              {
+                p_token: m.reservationToken,
+                p_actual_bytes: actualBytes,
+              }
+            );
+
+            if (finalizeErr || !finalizeData?.[0]?.success) {
+              await supabase.storage.from(targetBucket).remove([m.storagePath]);
+              return { ok: false, error: "Foto lampiran gagal diverifikasi. Silakan unggah ulang." };
+            }
+
+            return {
+              ok: true,
+              assetRow: {
+                submission_id: inserted.id,
+                slide_id: slideIdByOrder.get(s.slideOrder) || null,
+                storage_path: `${targetBucket}/${m.storagePath}`,
+                mime_type: m.mimeType,
+                size_bytes: actualBytes,
+                status: "pending",
+              },
+            };
+          })
         );
 
-        if (finalizeErr || !finalizeData?.[0]?.success) {
-          // Exceeded quota or validation failure - remove object and rollback submission
-          await supabase.storage.from(targetBucket).remove([mediaAttachment.storagePath]);
+        const failedMedia = mediaResults.find((r) => !r.ok);
+        if (failedMedia) {
           await supabase.from("submissions").delete().eq("id", inserted.id);
           return NextResponse.json(
-            { error: finalizeData?.[0]?.error_message || "Media validation failed." },
+            { error: failedMedia.error },
             { status: 400 }
           );
         }
 
-        // Create confirmed media_assets record linked to submission
-        const { error: mediaDbErr } = await supabase.from("media_assets").insert({
-          submission_id: inserted.id,
-          storage_path: `${targetBucket}/${mediaAttachment.storagePath}`,
-          mime_type: mediaAttachment.mimeType,
-          size_bytes: actualBytes,
-          status: "pending",
-        });
+        const validAssetRows = mediaResults
+          .map((r) => r.assetRow)
+          .filter((r): r is NonNullable<typeof r> => Boolean(r));
 
-        if (mediaDbErr) {
-          console.error("Failed to link media asset record:", mediaDbErr);
+        if (validAssetRows.length > 0) {
+          const { error: mediaDbErr } = await supabase.from("media_assets").insert(validAssetRows);
+          if (mediaDbErr) {
+            console.error("Failed to link media asset record:", mediaDbErr);
+            await supabase.from("submissions").delete().eq("id", inserted.id);
+            return NextResponse.json(
+              { error: "Gagal menyimpan lampiran foto. Silakan coba lagi." },
+              { status: 500 }
+            );
+          }
         }
       } catch (mediaErr) {
         console.error("Media finalization error:", mediaErr);
+        await supabase.from("submissions").delete().eq("id", inserted.id);
+        return NextResponse.json(
+          { error: "Gagal memproses lampiran foto. Silakan coba lagi." },
+          { status: 500 }
+        );
       }
     }
 
-    // 10. Persist idempotency key
-    await setIdempotencyPersistent(supabase, effectiveIdempotencyKey, inserted.public_code, 60);
+    // 9. Enqueue durable background moderation job, persist idempotency, log, and estimate schedule concurrently
+    // NOTE: Gemini AI moderation is intentionally NOT awaited on the submission critical path.
+    const [, , , estimateRes] = await Promise.all([
+      setIdempotencyPersistent(supabase, effectiveIdempotencyKey, inserted.public_code, 60),
+      supabase.from("system_logs").insert({
+        event_type: "submission_created",
+        severity: "info",
+        metadata: {
+          public_code: inserted.public_code,
+          recipient_present: Boolean(normalizedRecipient),
+          slide_count: validatedSlides.length,
+          has_media: slidesWithMedia.length > 0,
+        },
+      }),
+      supabase.from("queue_jobs").insert({
+        job_type: "gemini_moderation",
+        submission_id: inserted.id,
+        status: "pending",
+        priority: 10,
+        payload: {
+          public_code: inserted.public_code,
+          has_media: slidesWithMedia.length > 0,
+        },
+      }),
+      estimatePublicationSchedule(inserted.id).catch((estErr) => {
+        console.warn("Non-fatal queue estimate notice:", estErr);
+        return null;
+      }),
+    ]);
 
-    // 11. Write audit log (zero credentials, zero raw IPs)
-    await supabase.from("system_logs").insert({
-      event_type: "submission_created",
-      severity: "info",
-      metadata: {
-        public_code: inserted.public_code,
-        recipient_present: Boolean(normalizedRecipient),
-      },
-    });
-
-    // 12. Trigger background moderation (Durable: submission already safely persisted)
-    try {
-      await processSubmissionModeration(inserted.id);
-    } catch (modErr) {
-      console.error("Non-fatal background moderation trigger error:", modErr);
-    }
-
-    // 13. Compute Initial Queue Estimate (Read-Only)
-    let estimatedSchedule: {
-      wibDate: string;
-      slotTime: string;
-      formattedWib: string;
-      isConfirmed: boolean;
-    } | null = null;
-
-    try {
-      const estimate = await estimatePublicationSchedule(inserted.id);
-      estimatedSchedule = {
-        wibDate: estimate.wibDate,
-        slotTime: estimate.slotTime,
-        formattedWib: estimate.formattedScheduleWIB,
-        isConfirmed: estimate.isConfirmed,
-      };
-    } catch (estErr) {
-      console.warn("Non-fatal queue estimate notice:", estErr);
-    }
+    const estimatedSchedule = estimateRes
+      ? {
+          wibDate: estimateRes.wibDate,
+          slotTime: estimateRes.slotTime,
+          formattedWib: estimateRes.formattedScheduleWIB,
+          isConfirmed: estimateRes.isConfirmed,
+        }
+      : null;
 
     return NextResponse.json({
       success: true,
@@ -355,7 +388,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     console.error("Unexpected submission error:", err);
     return NextResponse.json(
-      { error: "Internal server error processing submission." },
+      { error: "Terjadi kendala saat mengirim Fess. Silakan coba lagi." },
       { status: 500 }
     );
   }

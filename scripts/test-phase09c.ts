@@ -202,7 +202,7 @@ async function runPhase09CTests() {
       moderationStatus: "unreviewed",
     });
     assert(sReceived === "received", "Unreviewed pending submission maps to 'received'");
-    assert(TRACKING_STATUS_CONFIG.received.badgeLabel === "Diterima", "'received' badge is 'Diterima'");
+    assert(TRACKING_STATUS_CONFIG.received.badgeLabel === "Sedang diperiksa", "'received' badge is 'Sedang diperiksa'");
 
     // Status 2: Under Review
     const sReview = resolveTrackingStatus({

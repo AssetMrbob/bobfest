@@ -53,17 +53,17 @@ export function SubmissionForm() {
 
   const handleTurnstileExpire = React.useCallback(() => {
     setTurnstileToken("");
-    setTurnstileError("Security check expired. Refreshing verification...");
+    setTurnstileError("Verifikasi keamanan kedaluwarsa. Memuat ulang...");
   }, []);
 
   const handleTurnstileError = React.useCallback(() => {
     setTurnstileToken("");
-    setTurnstileError("Security verification encountered an error. Please retry.");
+    setTurnstileError("Verifikasi keamanan gagal. Silakan coba lagi.");
   }, []);
 
   const handleTurnstileTimeout = React.useCallback(() => {
     setTurnstileToken("");
-    setTurnstileError("Security verification timed out. Refreshing...");
+    setTurnstileError("Verifikasi keamanan habis waktu. Memuat ulang...");
   }, []);
 
   const validateForm = (): boolean => {
@@ -72,35 +72,35 @@ export function SubmissionForm() {
     // Validate Slide 1
     const s1Trimmed = slide1.message.trim();
     if (!s1Trimmed) {
-      newErrors.message = "Slide 1 message cannot be empty.";
+      newErrors.message = "Cerita di slide 1 tidak boleh kosong.";
     } else if (s1Trimmed.length > BUSINESS_RULES.maxCharacterCount) {
-      newErrors.message = `Slide 1 exceeds ${BUSINESS_RULES.maxCharacterCount} characters.`;
+      newErrors.message = `Cerita slide 1 maksimal ${BUSINESS_RULES.maxCharacterCount} karakter.`;
     }
 
     if (slide1.mediaAttachment && !slide1.hasMediaPermission) {
-      newErrors.general = "You must confirm permission for Slide 1 media.";
+      newErrors.general = "Mohon centang persetujuan izin foto di slide 1.";
     }
 
     // Validate Slide 2 if enabled
     if (hasSecondSlide) {
       const s2Trimmed = slide2.message.trim();
       if (!s2Trimmed) {
-        newErrors.general = "Slide 2 message cannot be empty if second slide is added.";
+        newErrors.general = "Cerita di slide 2 tidak boleh kosong.";
       } else if (s2Trimmed.length > BUSINESS_RULES.maxCharacterCount) {
-        newErrors.general = `Slide 2 exceeds ${BUSINESS_RULES.maxCharacterCount} characters.`;
+        newErrors.general = `Cerita slide 2 maksimal ${BUSINESS_RULES.maxCharacterCount} karakter.`;
       }
 
       if (slide2.mediaAttachment && !slide2.hasMediaPermission) {
-        newErrors.general = "You must confirm permission for Slide 2 media.";
+        newErrors.general = "Mohon centang persetujuan izin foto di slide 2.";
       }
     }
 
     if (recipient.trim().length > 100) {
-      newErrors.recipient = "Recipient cannot exceed 100 characters.";
+      newErrors.recipient = "Nama penerima maksimal 100 karakter.";
     }
 
     if (isTurnstileEnabled && !turnstileToken) {
-      newErrors.general = "Please complete the security verification check.";
+      newErrors.general = "Mohon selesaikan verifikasi keamanan terlebih dahulu.";
     }
 
     setErrors(newErrors);
@@ -160,7 +160,7 @@ export function SubmissionForm() {
         setTurnstileToken("");
         setTurnstileResetSignal((n) => n + 1);
         setErrors({
-          general: data.error || "Failed to submit message. Please try again.",
+          general: data.error || "Gagal mengirim Fess. Silakan coba lagi.",
         });
         return;
       }
@@ -177,7 +177,7 @@ export function SubmissionForm() {
       setTurnstileToken("");
       setTurnstileResetSignal((n) => n + 1);
       setErrors({
-        general: "Network error. Please check your connection and try again.",
+        general: "Koneksi terganggu. Periksa internet kamu dan coba lagi.",
       });
     }
   };
@@ -213,88 +213,79 @@ export function SubmissionForm() {
   return (
     <div className="w-full">
       {formState === "success" && (
-        <div className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-2xl p-6 sm:p-8 space-y-5 text-center">
+        <div
+          className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-2xl p-6 sm:p-8 space-y-6 text-center"
+          data-ref-code={publicCode || undefined}
+        >
           <div className="w-12 h-12 bg-[#EFF6FF] text-[#2563EB] rounded-full flex items-center justify-center mx-auto">
             <CheckCircle2 className="w-6 h-6" />
           </div>
-          <div className="space-y-1">
+
+          <div className="space-y-1.5">
             <h2 className="text-xl font-bold tracking-tight text-[#171717]">
               Fess berhasil dikirim!
             </h2>
-            <p className="text-xs text-[#737373] max-w-sm mx-auto">
-              Cerita kamu sudah masuk dan akan melalui proses moderasi terlebih dahulu.
+            <p className="text-sm text-[#737373]">
+              Tunggu cerita kamu tayang, ya!
             </p>
           </div>
 
-          <div className="bg-[#FAFAFA] border border-[#E5E7EB] rounded-xl p-4 max-w-sm mx-auto space-y-3 text-left">
-            <div className="flex items-center justify-between pb-2 border-b border-[#E5E7EB]">
-              <span className="text-[11px] font-mono text-[#737373] uppercase tracking-wider">
-                Kode Referensi
+          {estimatedSchedule && (
+            <div className="bg-[#EFF6FF]/60 border border-[#DBEAFE] rounded-2xl p-5 max-w-sm mx-auto space-y-1.5">
+              <span className="text-xs font-medium text-[#2563EB] block">
+                Estimasi tayang jika disetujui
               </span>
-              <span className="text-sm font-mono font-bold text-[#171717] select-all">
-                {publicCode || "-"}
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between pb-2 border-b border-[#E5E7EB]">
-              <span className="text-xs text-[#737373]">Status Moderasi</span>
-              <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]">
-                Menunggu Moderasi
-              </span>
-            </div>
-
-            {estimatedSchedule && (
-              <div className="space-y-1 pt-0.5">
-                <span className="text-[11px] text-[#737373] block">
-                  Estimasi jadwal tayang jika lolos moderasi:
-                </span>
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#171717]">
-                  <Clock className="w-3.5 h-3.5 text-[#2563EB]" />
-                  <span>{estimatedSchedule}</span>
-                </div>
-                <p className="text-[10px] text-[#9CA3AF] leading-tight pt-0.5">
-                  Jadwal dapat berubah tergantung hasil moderasi dan antrean publikasi.
-                </p>
+              <div className="flex items-center justify-center gap-2 text-base sm:text-lg font-bold text-[#171717]">
+                <Clock className="w-4 h-4 text-[#2563EB] shrink-0" />
+                <span>{estimatedSchedule}</span>
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2 max-w-sm mx-auto">
+          <div className="space-y-3 max-w-sm mx-auto pt-1">
             {trackingToken && (
               <>
                 <Button
                   type="button"
-                  onClick={handleCopyTrackingLink}
-                  variant="outline"
-                  size="md"
-                  className="w-full text-xs font-medium inline-flex items-center justify-center gap-1.5"
-                >
-                  {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedLink ? "Link Tersalin!" : "Salin Link Pelacakan"}</span>
-                </Button>
-
-                <Button
-                  type="button"
                   onClick={() => router.push(`/track/${trackingToken}`)}
                   variant="primary"
-                  size="md"
-                  className="w-full text-xs font-medium inline-flex items-center justify-center gap-1.5"
+                  size="lg"
+                  className="w-full text-sm font-semibold inline-flex items-center justify-center gap-2"
                 >
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  <ExternalLink className="w-4 h-4" />
                   <span>Lacak Fess Saya</span>
                 </Button>
+
+                <div>
+                  <button
+                    type="button"
+                    onClick={handleCopyTrackingLink}
+                    className="text-xs font-medium text-[#2563EB] hover:text-[#1D4ED8] inline-flex items-center gap-1.5 py-1 transition-colors cursor-pointer"
+                  >
+                    {copiedLink ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                    <span>{copiedLink ? "Link tersalin!" : "Salin link pelacakan"}</span>
+                  </button>
+                </div>
+
+                <p className="text-[11px] text-[#737373]">
+                  Simpan link untuk mengecek status Fess kamu.
+                </p>
               </>
             )}
-          </div>
 
-          <div className="pt-1">
-            <button
-              type="button"
-              onClick={handleReset}
-              className="text-xs text-[#737373] hover:text-[#171717] underline transition-colors"
-            >
-              Kirim Fess Lainnya
-            </button>
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={handleReset}
+                className="text-xs text-[#737373] hover:text-[#171717] underline transition-colors cursor-pointer"
+              >
+                Kirim Fess Lainnya
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -342,7 +333,7 @@ export function SubmissionForm() {
 
             <Textarea
               id="slide1-message"
-              placeholder="Write your first slide message here..."
+              placeholder="Tulis cerita kamu di sini..."
               value={slide1.message}
               onChange={(e) =>
                 setSlide1((prev) => ({ ...prev, message: e.target.value }))
@@ -377,7 +368,7 @@ export function SubmissionForm() {
                   }
                   className="rounded border-[#E5E7EB] text-[#2563EB]"
                 />
-                <span>I confirm I have permission to share this media.</span>
+                <span>Saya setuju dan memiliki izin untuk membagikan foto ini.</span>
               </label>
             )}
           </div>
@@ -386,12 +377,7 @@ export function SubmissionForm() {
           {hasSecondSlide ? (
             <div className="bg-[#FAFAFA] border border-[#2563EB]/40 rounded-xl p-4 space-y-3">
               <div className="flex items-center justify-between text-xs pb-1 border-b border-[#E5E7EB]">
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-[#171717]">Slide 2</span>
-                  <span className="text-[10px] bg-[#EFF6FF] text-[#2563EB] px-2 py-0.5 rounded font-medium">
-                    Carousel Post
-                  </span>
-                </div>
+                <span className="font-semibold text-[#171717]">Slide 2</span>
                 <div className="flex items-center gap-3">
                   <span className="text-[11px] font-mono text-[#737373]">
                     {slide2.message.length} / 500
@@ -409,14 +395,14 @@ export function SubmissionForm() {
                     className="text-[#DC2626] hover:text-[#B91C1C] text-xs inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>Remove Slide</span>
+                    <span>Hapus slide</span>
                   </button>
                 </div>
               </div>
 
               <Textarea
                 id="slide2-message"
-                placeholder="Write continuation on slide 2..."
+                placeholder="Lanjutkan cerita di slide 2..."
                 value={slide2.message}
                 onChange={(e) =>
                   setSlide2((prev) => ({ ...prev, message: e.target.value }))
@@ -448,7 +434,7 @@ export function SubmissionForm() {
                     }
                     className="rounded border-[#E5E7EB] text-[#2563EB]"
                   />
-                  <span>I confirm I have permission to share this media.</span>
+                  <span>Saya setuju dan memiliki izin untuk membagikan foto ini.</span>
                 </label>
               )}
             </div>
@@ -459,7 +445,7 @@ export function SubmissionForm() {
               className="w-full py-2.5 border border-dashed border-[#D1D5DB] hover:border-[#2563EB] bg-[#FAFAFA] hover:bg-[#EFF6FF]/40 rounded-xl text-xs font-medium text-[#737373] hover:text-[#2563EB] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>Add Slide 2 (Optional Carousel)</span>
+              <span>Tambah slide</span>
             </button>
           )}
 
@@ -492,16 +478,16 @@ export function SubmissionForm() {
             className="w-full h-12 text-sm font-semibold"
           >
             {formState === "submitting"
-              ? "Submitting..."
+              ? "Sedang mengirim..."
               : isMediaUploading
-              ? "Uploading attachment..."
+              ? "Mengunggah foto..."
               : isTurnstileEnabled && !turnstileToken
-              ? "Complete security check..."
-              : "Send Menfess"}
+              ? "Menunggu verifikasi keamanan..."
+              : "Kirim Fess"}
           </Button>
 
           <p className="text-[11px] text-[#737373] text-center leading-relaxed">
-            Submissions are anonymous and processed with privacy-first automated moderation before scheduled publication at 12:00, 15:00, or 19:00 WIB.
+            Pengiriman bersifat anonim. Jadwal tayang: 12:00, 15:00 & 19:00 WIB.
           </p>
         </form>
       )}

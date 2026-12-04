@@ -7,6 +7,8 @@ import { generateAndPersistPublicationAssets } from "@/lib/rendering/publication
 import { performTokenHealthAndRefresh } from "./token-maintenance";
 import { performStorageMaintenance } from "./storage-maintenance";
 import { recoverStaleJobs } from "./stale-job-recovery";
+import { processSubmissionModeration } from "@/lib/gemini/moderation-worker";
+import { runAutomatedModerationBatch } from "@/lib/gemini/automated-moderation-runner";
 import { Json } from "@/lib/supabase/types";
 
 export interface WorkerExecutionOptions {
@@ -29,6 +31,7 @@ export interface WorkerExecutionSummary {
   };
   actionsTaken: {
     staleJobsRecovered: number;
+    moderationJobsProcessed: number;
     tokensChecked: boolean;
     storageMaintenanceRun: boolean;
     submissionsConsidered: number;
@@ -88,6 +91,7 @@ export async function runBackgroundWorker(
     },
     actionsTaken: {
       staleJobsRecovered: 0,
+      moderationJobsProcessed: 0,
       tokensChecked: false,
       storageMaintenanceRun: false,
       submissionsConsidered: 0,
@@ -152,18 +156,43 @@ export async function runBackgroundWorker(
     return summary;
   }
 
-  // If automation disabled and not an explicit force-run, skip publication
-  if (!isAutomationEnabled && !options.forceRunSlot) {
+  // Run durable background moderation independently of publication automation (skipped in dry-run)
+  if (!options.dryRun) {
+    const modLock = await DistributedLockManager.acquireLock("lock:moderation_worker", 120, workerId);
+    if (modLock.acquired) {
+      try {
+        summary.actionsTaken.moderationJobsProcessed = await processDurableModerationQueue(
+          adminClient,
+          workerId,
+          5
+        );
+      } finally {
+        await DistributedLockManager.releaseLock("lock:moderation_worker", workerId, modLock.fencingToken);
+      }
+    }
+  }
+
+  // Master automation gate: No force-run option may bypass master_automation_enabled
+  if (!isAutomationEnabled) {
     summary.status = "skipped_disabled";
     summary.message = "Automation is currently disabled in admin settings. No publishing performed.";
 
-    // Still perform safe read-only stale job recovery
+    // Still perform safe stale job recovery
     const staleRep = await recoverStaleJobs();
     summary.actionsTaken.staleJobsRecovered =
       staleRep.recoveredPlatformDeliveries + staleRep.recoveredQueueJobs;
 
     summary.durationMs = Date.now() - startTime;
     await updateSchedulerHeartbeat(adminClient, summary);
+    return summary;
+  }
+
+  // Diagnostic / Dry-run safety: Never create real batches, reserve slots, or mutate deliveries
+  if (options.dryRun) {
+    const selection = await selectNextEligibleSubmission(1);
+    summary.actionsTaken.submissionsConsidered = selection.totalEligible;
+    summary.message = `Dry-run complete (no database mutations). Eligible approved submissions: ${selection.totalEligible}.`;
+    summary.durationMs = Date.now() - startTime;
     return summary;
   }
 
@@ -227,6 +256,50 @@ export async function runBackgroundWorker(
     }
 
     const currentSlotTime = slotEval.activeSlotTime || "12:00";
+
+    // Step E0: Process existing manually reserved batches that are due (status = 'scheduled', scheduled_time <= now)
+    const { data: dueReservedBatches } = await adminClient
+      .from("publication_batches")
+      .select("id, submission_id, feed_asset_paths")
+      .eq("status", "scheduled")
+      .lte("scheduled_time", new Date().toISOString())
+      .order("scheduled_time", { ascending: true })
+      .limit(1);
+
+    if (dueReservedBatches && dueReservedBatches.length > 0) {
+      const reservedBatch = dueReservedBatches[0];
+      summary.actionsTaken.batchId = reservedBatch.id;
+
+      // Ensure assets exist before publishing
+      if (reservedBatch.submission_id && (!reservedBatch.feed_asset_paths || reservedBatch.feed_asset_paths.length === 0)) {
+        const assetGenResult = await generateAndPersistPublicationAssets({
+          submissionId: reservedBatch.submission_id,
+          batchId: reservedBatch.id,
+        });
+        if (!assetGenResult.success) {
+          await adminClient
+            .from("publication_batches")
+            .update({ status: "failed" })
+            .eq("id", reservedBatch.id);
+          summary.status = "error";
+          summary.message = `Asset generation held for reserved batch ${reservedBatch.id}: ${assetGenResult.validationError || assetGenResult.error}`;
+          summary.durationMs = Date.now() - startTime;
+          await updateSchedulerHeartbeat(adminClient, summary);
+          return summary;
+        }
+      }
+
+      const pubResult = await executeMultiPlatformPublishing({
+        batchId: reservedBatch.id,
+        dryRun: options.dryRun,
+      });
+
+      summary.actionsTaken.publishingResult = pubResult;
+      summary.message = `Processed due reserved batch ${reservedBatch.id} (${pubResult.overallStatus}).`;
+      summary.durationMs = Date.now() - startTime;
+      await updateSchedulerHeartbeat(adminClient, summary);
+      return summary;
+    }
 
     // Step E: Select Next Approved Eligible Submission
     const selection = await selectNextEligibleSubmission(1);
@@ -354,4 +427,104 @@ async function updateSchedulerHeartbeat(
   } catch {
     // Graceful fallback if table not yet created
   }
+}
+
+/**
+ * Processes durable `gemini_moderation` jobs from `queue_jobs` independently of publication automation.
+ * Respects Gemini daily budget, moderation modes (manual, ai_assisted, smart_auto), and never auto-approves unmoderated content.
+ */
+async function processDurableModerationQueue(
+  adminClient: ReturnType<typeof createAdminSupabaseClient>,
+  workerId: string,
+  maxJobs: number = 5
+): Promise<number> {
+  let processed = 0;
+  try {
+    const nowIso = new Date().toISOString();
+    const { data: pendingJobs } = await adminClient
+      .from("queue_jobs")
+      .select("id, submission_id, attempt_count, max_attempts, claim_version")
+      .eq("job_type", "gemini_moderation")
+      .in("status", ["pending", "retry_pending"])
+      .lte("next_attempt_at", nowIso)
+      .order("priority", { ascending: true })
+      .order("scheduled_at", { ascending: true })
+      .limit(maxJobs);
+
+    if (pendingJobs && pendingJobs.length > 0) {
+      const leaseExpiry = new Date(Date.now() + 120 * 1000).toISOString();
+      for (const job of pendingJobs) {
+        if (!job.submission_id) continue;
+
+        // Optimistic claim with fencing version check
+        const { data: claimed } = await adminClient
+          .from("queue_jobs")
+          .update({
+            status: "claimed",
+            lease_owner: workerId,
+            lease_expires_at: leaseExpiry,
+            claim_version: job.claim_version + 1,
+            attempt_count: job.attempt_count + 1,
+            heartbeat_at: nowIso,
+            updated_at: nowIso,
+          })
+          .eq("id", job.id)
+          .eq("claim_version", job.claim_version)
+          .select("id")
+          .maybeSingle();
+
+        if (!claimed) continue;
+
+        try {
+          const modRes = await processSubmissionModeration(job.submission_id);
+          const doneAt = new Date().toISOString();
+          if (modRes.success) {
+            await adminClient
+              .from("queue_jobs")
+              .update({
+                status: "completed",
+                completed_at: doneAt,
+                updated_at: doneAt,
+              })
+              .eq("id", job.id);
+            processed++;
+          } else {
+            const nextAttempt = job.attempt_count + 1;
+            const max = job.max_attempts || 4;
+            const backoffMs = Math.min(60, Math.pow(2, nextAttempt) * 5) * 60 * 1000;
+            await adminClient
+              .from("queue_jobs")
+              .update({
+                status: nextAttempt >= max ? "failed" : "retry_pending",
+                next_attempt_at: new Date(Date.now() + backoffMs).toISOString(),
+                sanitized_error_message: modRes.error || "Moderation deferred",
+                updated_at: doneAt,
+              })
+              .eq("id", job.id);
+          }
+        } catch (err) {
+          const nextAttempt = job.attempt_count + 1;
+          const max = job.max_attempts || 4;
+          await adminClient
+            .from("queue_jobs")
+            .update({
+              status: nextAttempt >= max ? "failed" : "retry_pending",
+              next_attempt_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+              sanitized_error_message: (err as Error).message.slice(0, 200),
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", job.id);
+        }
+      }
+    }
+
+    // Fallback sweep for any pending unreviewed submissions without a queue job
+    if (processed === 0) {
+      const batchRes = await runAutomatedModerationBatch(3);
+      processed += batchRes.processed;
+    }
+  } catch (err) {
+    console.warn("[BackgroundWorker] Durable moderation queue notice:", err);
+  }
+  return processed;
 }

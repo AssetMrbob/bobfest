@@ -51,12 +51,12 @@ export function MediaAttachment({
     const isVideo = selected.type.startsWith("video/");
 
     if (isVideo) {
-      setError("Video upload is temporarily disabled until server-side video transcoding pipeline is finalized. Please attach a photo (JPEG, PNG, WebP).");
+      setError("Saat ini hanya foto (JPEG, PNG, WebP) yang dapat dilampirkan.");
       return;
     }
 
     if (!isImage) {
-      setError("Please select a valid image (JPEG, PNG, WebP).");
+      setError("Pilih file foto yang valid (JPEG, PNG, atau WebP).");
       return;
     }
 
@@ -75,7 +75,7 @@ export function MediaAttachment({
       // 1. Client-Side Optimization
       if (isImage) {
         if (selected.size > 5 * 1024 * 1024) {
-          throw new Error("Image exceeds 5MB size limit.");
+          throw new Error("Ukuran foto maksimal 5MB.");
         }
         setUploadProgress(20);
         const optimized = await optimizeImageClient(selected);
@@ -100,7 +100,7 @@ export function MediaAttachment({
 
       const urlData = await urlRes.json();
       if (!urlRes.ok || !urlData.success) {
-        throw new Error(urlData.error || "Unable to reserve storage for media.");
+        throw new Error("Gagal menyiapkan unggahan foto. Silakan coba lagi.");
       }
 
       setUploadProgress(60);
@@ -117,7 +117,7 @@ export function MediaAttachment({
       });
 
       if (!directRes.ok) {
-        throw new Error("Failed to upload media file directly to storage.");
+        throw new Error("Gagal mengunggah foto. Silakan coba lagi.");
       }
 
       setUploadProgress(100);
@@ -159,7 +159,7 @@ export function MediaAttachment({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"
+        accept="image/jpeg,image/png,image/webp"
         className="hidden"
         onChange={handleFileSelect}
         disabled={disabled || uploading}
@@ -175,9 +175,9 @@ export function MediaAttachment({
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[#E5E7EB] bg-[#FAFAFA] hover:bg-[#F5F5F5] text-xs font-medium text-[#171717] transition-colors min-h-[44px]"
           >
             <ImageIcon className="w-4 h-4 text-[#2563EB]" />
-            <span>Add photo or video</span>
+            <span>Tambah foto</span>
           </button>
-          <span className="text-[11px] text-[#A3A3A3]">Max 5MB img / 20MB vid</span>
+          <span className="text-[11px] text-[#A3A3A3]">Maks. 5MB</span>
         </div>
       )}
 

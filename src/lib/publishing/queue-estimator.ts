@@ -138,63 +138,54 @@ export async function estimatePublicationSchedule(
   const jakartaOffsetMs = 7 * 60 * 60 * 1000;
   const currentWibDateStr = new Date(nowUtc.getTime() + jakartaOffsetMs).toISOString().slice(0, 10);
 
-  // 1. Check if submission already has a confirmed slot
-  if (submissionId) {
-    const { data: slot } = await adminClient
+  // 1. Fetch active slots from today onwards AND active unreserved queue concurrently
+  const [confirmedSlotRes, activeSlotsRes, activeSubmissionsRes] = await Promise.all([
+    submissionId
+      ? adminClient
+          .from("publication_slots")
+          .select("wib_date, slot_time, status")
+          .eq("submission_id", submissionId)
+          .neq("status", "cancelled")
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    adminClient
       .from("publication_slots")
-      .select("wib_date, slot_time, status")
-      .eq("submission_id", submissionId)
-      .neq("status", "cancelled")
-      .maybeSingle();
+      .select("wib_date, slot_time, submission_id")
+      .gte("wib_date", currentWibDateStr)
+      .neq("status", "cancelled"),
+    adminClient
+      .from("submissions")
+      .select("id, status, created_at")
+      .in("status", ["approved", "queued", "pending"])
+      .not("public_code", "ilike", "TEST%")
+      .order("created_at", { ascending: true })
+      .limit(200),
+  ]);
 
-    if (slot && (slot.slot_time === "12:00" || slot.slot_time === "15:00" || slot.slot_time === "19:00")) {
-      return {
-        isConfirmed: true,
-        wibDate: slot.wib_date,
-        slotTime: slot.slot_time,
-        formattedScheduleWIB: formatWibSchedule(slot.wib_date, slot.slot_time, currentWibDateStr),
-        queuePosition: 1,
-        explanation: "Jadwal tayang resmi telah dikonfirmasi oleh sistem publikasi otomatis.",
-      };
-    }
+  const slot = confirmedSlotRes.data;
+  if (slot && (slot.slot_time === "12:00" || slot.slot_time === "15:00" || slot.slot_time === "19:00")) {
+    return {
+      isConfirmed: true,
+      wibDate: slot.wib_date,
+      slotTime: slot.slot_time,
+      formattedScheduleWIB: formatWibSchedule(slot.wib_date, slot.slot_time, currentWibDateStr),
+      queuePosition: 1,
+      explanation: "Jadwal tayang resmi telah dikonfirmasi.",
+    };
   }
 
-  // 2. Fetch all reserved publication slots starting from today
-  const { data: activeSlots } = await adminClient
-    .from("publication_slots")
-    .select("wib_date, slot_time")
-    .gte("wib_date", currentWibDateStr)
-    .neq("status", "cancelled");
-
-  const occupiedSlots = (activeSlots || []).map((s) => ({
+  const activeSlots = activeSlotsRes.data || [];
+  const occupiedSlots = activeSlots.map((s) => ({
     wibDate: s.wib_date,
     slotTime: s.slot_time,
   }));
 
-  // 3. Fetch submissions ahead in line
-  // Ordering:
-  // Approved / Queued first (by updated_at, created_at, id)
-  // Pending next (by created_at, id)
-  const { data: activeSubmissions } = await adminClient
-    .from("submissions")
-    .select("id, status, created_at, updated_at")
-    .in("status", ["approved", "queued", "pending"])
-    .not("public_code", "ilike", "TEST%")
-    .order("created_at", { ascending: true });
-
-  // Exclude submissions that already have a reserved slot
   const reservedSubmissionIds = new Set<string>();
-  if (activeSlots) {
-    const { data: allReservedSubs } = await adminClient
-      .from("publication_slots")
-      .select("submission_id")
-      .neq("status", "cancelled");
-    for (const r of allReservedSubs || []) {
-      if (r.submission_id) reservedSubmissionIds.add(r.submission_id);
-    }
+  for (const s of activeSlots) {
+    if (s.submission_id) reservedSubmissionIds.add(s.submission_id);
   }
 
-  const unreservedQueue = (activeSubmissions || []).filter(
+  const unreservedQueue = (activeSubmissionsRes.data || []).filter(
     (sub) => !reservedSubmissionIds.has(sub.id)
   );
 
@@ -227,6 +218,6 @@ export async function estimatePublicationSchedule(
     slotTime: slotResult.slotTime,
     formattedScheduleWIB: slotResult.formattedScheduleWIB,
     queuePosition: queuePosition + 1,
-    explanation: "Estimasi jadwal tayang jika lolos moderasi. Jadwal dapat berubah tergantung antrean dan hasil moderasi.",
+    explanation: "Jadwal dapat berubah tergantung hasil pemeriksaan dan antrean.",
   };
 }

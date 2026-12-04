@@ -77,10 +77,16 @@ export async function POST(req: NextRequest) {
       // Empty body is standard for cron
     }
 
+    const triggerSource = body.triggerSource || "cron";
+    // Authorized production cron/manual requests must explicitly send dryRun: false for live mode.
+    // Force-run slot is never permitted for automated cron requests and never bypasses master_automation_enabled.
+    const dryRun = body.dryRun === false ? false : true;
+    const forceRunSlot = triggerSource === "manual" ? Boolean(body.forceRunSlot) : false;
+
     const summary = await runBackgroundWorker({
-      triggerSource: body.triggerSource || "cron",
-      forceRunSlot: body.forceRunSlot || false,
-      dryRun: body.dryRun ?? true, // Default to dry-run for safety unless specified
+      triggerSource,
+      forceRunSlot,
+      dryRun,
     });
 
     return NextResponse.json({
