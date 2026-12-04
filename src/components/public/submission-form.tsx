@@ -32,7 +32,12 @@ export function SubmissionForm() {
     hasMediaPermission: false,
   });
 
+  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+  const isTurnstileEnabled = Boolean(siteKey && !siteKey.includes("placeholder"));
+
   const [turnstileToken, setTurnstileToken] = React.useState("");
+  const [turnstileError, setTurnstileError] = React.useState<string | null>(null);
+  const [turnstileResetSignal, setTurnstileResetSignal] = React.useState(0);
   const [isMediaUploading, setIsMediaUploading] = React.useState(false);
   const [formState, setFormState] = React.useState<FormSubmissionState>("idle");
   const [errors, setErrors] = React.useState<FormErrors>({});
@@ -40,6 +45,26 @@ export function SubmissionForm() {
   const [trackingToken, setTrackingToken] = React.useState<string | null>(null);
   const [estimatedSchedule, setEstimatedSchedule] = React.useState<string | null>(null);
   const [copiedLink, setCopiedLink] = React.useState(false);
+
+  const handleTurnstileVerify = React.useCallback((token: string) => {
+    setTurnstileToken(token);
+    setTurnstileError(null);
+  }, []);
+
+  const handleTurnstileExpire = React.useCallback(() => {
+    setTurnstileToken("");
+    setTurnstileError("Security check expired. Refreshing verification...");
+  }, []);
+
+  const handleTurnstileError = React.useCallback(() => {
+    setTurnstileToken("");
+    setTurnstileError("Security verification encountered an error. Please retry.");
+  }, []);
+
+  const handleTurnstileTimeout = React.useCallback(() => {
+    setTurnstileToken("");
+    setTurnstileError("Security verification timed out. Refreshing...");
+  }, []);
 
   const validateForm = (): boolean => {
     const newErrors: FormErrors = {};
@@ -72,6 +97,10 @@ export function SubmissionForm() {
 
     if (recipient.trim().length > 100) {
       newErrors.recipient = "Recipient cannot exceed 100 characters.";
+    }
+
+    if (isTurnstileEnabled && !turnstileToken) {
+      newErrors.general = "Please complete the security verification check.";
     }
 
     setErrors(newErrors);
@@ -128,12 +157,15 @@ export function SubmissionForm() {
 
       if (!response.ok) {
         setFormState("error");
+        setTurnstileToken("");
+        setTurnstileResetSignal((n) => n + 1);
         setErrors({
           general: data.error || "Failed to submit message. Please try again.",
         });
         return;
       }
 
+      setTurnstileToken("");
       setPublicCode(data.publicCode || null);
       setTrackingToken(data.trackingToken || null);
       if (data.estimatedSchedule?.formattedWib) {
@@ -142,6 +174,8 @@ export function SubmissionForm() {
       setFormState("success");
     } catch {
       setFormState("error");
+      setTurnstileToken("");
+      setTurnstileResetSignal((n) => n + 1);
       setErrors({
         general: "Network error. Please check your connection and try again.",
       });
@@ -165,6 +199,9 @@ export function SubmissionForm() {
     setSlide1({ message: "", mediaAttachment: null, hasMediaPermission: false });
     setSlide2({ message: "", mediaAttachment: null, hasMediaPermission: false });
     setHasSecondSlide(false);
+    setTurnstileToken("");
+    setTurnstileError(null);
+    setTurnstileResetSignal((n) => n + 1);
     setErrors({});
     setPublicCode(null);
     setTrackingToken(null);
@@ -427,8 +464,19 @@ export function SubmissionForm() {
           )}
 
           {/* Cloudflare Turnstile */}
-          <div className="pt-1">
-            <TurnstileWidget onVerify={(token) => setTurnstileToken(token)} />
+          <div className="pt-1 space-y-1.5">
+            <TurnstileWidget
+              onVerify={handleTurnstileVerify}
+              onExpire={handleTurnstileExpire}
+              onError={handleTurnstileError}
+              onTimeout={handleTurnstileTimeout}
+              resetSignal={turnstileResetSignal}
+            />
+            {turnstileError && (
+              <p className="text-[11px] text-[#DC2626] text-center">
+                {turnstileError}
+              </p>
+            )}
           </div>
 
           {/* Submit Button */}
@@ -436,13 +484,19 @@ export function SubmissionForm() {
             type="submit"
             variant="primary"
             size="lg"
-            disabled={formState === "submitting" || isMediaUploading}
+            disabled={
+              formState === "submitting" ||
+              isMediaUploading ||
+              (isTurnstileEnabled && !turnstileToken)
+            }
             className="w-full h-12 text-sm font-semibold"
           >
             {formState === "submitting"
               ? "Submitting..."
               : isMediaUploading
               ? "Uploading attachment..."
+              : isTurnstileEnabled && !turnstileToken
+              ? "Complete security check..."
               : "Send Menfess"}
           </Button>
 
