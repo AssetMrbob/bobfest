@@ -320,7 +320,10 @@ export async function getAdminSubmissions(params: {
     const supabase = createAdminSupabaseClient();
     let queryBuilder = supabase
       .from("submissions")
-      .select("*, media_assets(id, storage_path, mime_type, size_bytes, status)", { count: "exact" })
+      .select(
+        "*, submission_slides(id, slide_order, message), media_assets(id, slide_id, storage_path, mime_type, size_bytes, status)",
+        { count: "exact" }
+      )
       .order("created_at", { ascending: false })
       .range(offset, offset + limit - 1);
 
@@ -341,27 +344,89 @@ export async function getAdminSubmissions(params: {
       throw error;
     }
 
+    const resolveSignedPreview = async (storagePath: string): Promise<string | undefined> => {
+      let bucket = "bobfess-images";
+      let objectPath = storagePath;
+      if (storagePath.startsWith("bobfess-videos/")) {
+        bucket = "bobfess-videos";
+        objectPath = storagePath.replace("bobfess-videos/", "");
+      } else if (storagePath.startsWith("bobfess-images/")) {
+        bucket = "bobfess-images";
+        objectPath = storagePath.replace("bobfess-images/", "");
+      } else if (storagePath.startsWith("bobfess-attachments/")) {
+        bucket = "bobfess-attachments";
+        objectPath = storagePath.replace("bobfess-attachments/", "");
+      }
+      const { data: signed } = await supabase.storage.from(bucket).createSignedUrl(objectPath, 900);
+      return signed?.signedUrl;
+    };
+
+    const mappedSubmissions = await Promise.all(
+      (data || []).map(async (row) => {
+        const rawSlides = ((row as unknown as { submission_slides?: Array<{ id: string; slide_order: number; message: string }> }).submission_slides || [])
+          .slice()
+          .sort((a, b) => a.slide_order - b.slide_order);
+
+        const slideOrderById = new Map<string, number>();
+        for (const s of rawSlides) {
+          slideOrderById.set(s.id, s.slide_order);
+        }
+
+        const rawMedia = ((row as unknown as {
+          media_assets?: Array<{
+            id: string;
+            slide_id?: string | null;
+            storage_path: string;
+            mime_type: string;
+            size_bytes: number;
+            status: string;
+          }>;
+        }).media_assets || []).filter((m) => m.status !== "deleted");
+
+        const mediaAssets = await Promise.all(
+          rawMedia.map(async (m, idx) => ({
+            id: m.id,
+            slideId: m.slide_id || undefined,
+            slideOrder: (m.slide_id && slideOrderById.get(m.slide_id)) || idx + 1,
+            storagePath: m.storage_path,
+            mimeType: m.mime_type,
+            sizeBytes: m.size_bytes,
+            status: m.status,
+            signedUrl: m.mime_type.startsWith("image/") ? await resolveSignedPreview(m.storage_path) : undefined,
+          }))
+        );
+
+        return {
+          id: row.public_code || row.id,
+          rawId: row.id,
+          recipient: row.recipient || undefined,
+          message: row.message,
+          slides: rawSlides.map((s) => ({
+            id: s.id,
+            slideOrder: s.slide_order,
+            message: s.message,
+          })),
+          status: row.status,
+          createdAt: row.created_at,
+          moderationNotes: row.moderation_reason || undefined,
+          mediaAssets,
+          mediaAsset: mediaAssets[0]
+            ? {
+                id: mediaAssets[0].id,
+                storagePath: mediaAssets[0].storagePath,
+                mimeType: mediaAssets[0].mimeType,
+                sizeBytes: mediaAssets[0].sizeBytes,
+                status: mediaAssets[0].status,
+              }
+            : undefined,
+        };
+      })
+    );
+
     return {
       isConfigured: true,
       serviceUnavailable: false,
-      submissions: (data || []).map((row) => ({
-        id: row.public_code || row.id,
-        rawId: row.id,
-        recipient: row.recipient || undefined,
-        message: row.message,
-        status: row.status,
-        createdAt: row.created_at,
-        moderationNotes: row.moderation_reason || undefined,
-        mediaAsset: (row.media_assets && row.media_assets.length > 0)
-          ? {
-              id: row.media_assets[0].id,
-              storagePath: row.media_assets[0].storage_path,
-              mimeType: row.media_assets[0].mime_type,
-              sizeBytes: row.media_assets[0].size_bytes,
-              status: row.media_assets[0].status,
-            }
-          : undefined,
-      })),
+      submissions: mappedSubmissions,
       totalCount: count || 0,
     };
   } catch (err) {

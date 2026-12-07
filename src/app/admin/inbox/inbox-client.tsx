@@ -7,17 +7,34 @@ import { SubmissionStatus } from "@/lib/supabase/types";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
-import { Search, Filter, Check, X, Clock, AlertTriangle, Eye, HelpCircle, CheckSquare, Square, Sparkles, RefreshCw } from "lucide-react";
+import { Search, Filter, Check, X, Clock, AlertTriangle, Eye, HelpCircle, CheckSquare, Square, Sparkles, RefreshCw, ZoomIn } from "lucide-react";
 import { moderateSubmission, bulkModerateSubmissions, getAdminMediaSignedUrl, retrySubmissionModeration, triggerModerationWorker } from "@/app/admin/actions";
+
+interface AdminMediaAssetItem {
+  id: string;
+  slideId?: string;
+  slideOrder: number;
+  storagePath: string;
+  mimeType: string;
+  sizeBytes: number;
+  status: string;
+  signedUrl?: string;
+}
 
 interface AdminSubmissionItem {
   id: string;
   rawId?: string;
   recipient?: string;
   message: string;
+  slides?: Array<{
+    id: string;
+    slideOrder: number;
+    message: string;
+  }>;
   status: SubmissionStatus;
   createdAt: string;
   moderationNotes?: string;
+  mediaAssets?: AdminMediaAssetItem[];
   mediaAsset?: {
     id: string;
     storagePath: string;
@@ -57,6 +74,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
   } | null>(null);
   const [activeMediaSignedUrl, setActiveMediaSignedUrl] = React.useState<string | null>(null);
   const [loadingMedia, setLoadingMedia] = React.useState(false);
+  const [zoomedImage, setZoomedImage] = React.useState<{ url: string; label: string } | null>(null);
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set());
   const [toast, setToast] = React.useState<{ type: "success" | "error"; message: string } | null>(null);
 
@@ -429,17 +447,70 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                   </div>
                 </div>
 
-                {/* Recipient */}
-                {sub.recipient && (
-                  <div className="text-xs font-semibold text-[#182637]">
-                    To: <span className="font-normal text-[#52667D]">{sub.recipient}</span>
+                {/* Full Message Body (No clipping or line-clamp) */}
+                <div className="space-y-2">
+                  {sub.slides && sub.slides.length > 1 ? (
+                    sub.slides.map((sl) => (
+                      <div key={sl.id} className="bg-white/65 border border-white/80 rounded-2xl p-3 space-y-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#2563EB]">
+                          Slide {sl.slideOrder}
+                        </span>
+                        <p className="text-sm text-[#182637] leading-relaxed whitespace-pre-wrap break-words">
+                          {sl.message}
+                        </p>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-sm text-[#182637] leading-relaxed whitespace-pre-wrap break-words">
+                      {sub.message}
+                    </p>
+                  )}
+                </div>
+
+                {/* Mobile Original Photo Preview (Uncropped + Zoomable) */}
+                {sub.mediaAssets && sub.mediaAssets.length > 0 && (
+                  <div className="grid grid-cols-1 gap-2.5 pt-1">
+                    {sub.mediaAssets.map((asset) => (
+                      <div
+                        key={asset.id}
+                        className="bg-white/70 border border-white/85 rounded-2xl p-2.5 space-y-2"
+                      >
+                        <div className="flex items-center justify-between text-[11px] font-semibold text-[#182637]">
+                          <span className="px-2 py-0.5 rounded-full bg-[#2563EB]/10 text-[#2563EB]">
+                            Foto Slide {asset.slideOrder}
+                          </span>
+                          <span className="text-[#52667D] font-normal">
+                            {(asset.sizeBytes / 1024).toFixed(0)} KB
+                          </span>
+                        </div>
+                        {asset.signedUrl ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setZoomedImage({
+                                url: asset.signedUrl!,
+                                label: `${sub.id} — Foto Slide ${asset.slideOrder}`,
+                              })
+                            }
+                            className="relative group w-full bg-white/80 border border-[#6482A0]/20 rounded-xl p-1.5 flex items-center justify-center cursor-zoom-in"
+                          >
+                            <img
+                              src={asset.signedUrl}
+                              alt={`Foto Slide ${asset.slideOrder}`}
+                              className="max-h-60 w-auto max-w-full object-contain rounded-lg"
+                            />
+                            <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#182637]/75 text-white text-[10px] font-medium opacity-90">
+                              <ZoomIn className="w-3 h-3" />
+                              Perbesar
+                            </span>
+                          </button>
+                        ) : (
+                          <p className="text-xs text-[#52667D]">Preview foto tidak tersedia.</p>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 )}
-
-                {/* Message Body */}
-                <p className="text-sm text-[#182637] leading-relaxed line-clamp-3">
-                  &ldquo;{sub.message}&rdquo;
-                </p>
 
                 {sub.moderationNotes && (
                   <div className="p-2 bg-[#FEFCE8] border border-[#FEF08A] rounded text-[11px] text-[#854D0E]">
@@ -506,8 +577,8 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="bg-[#FAFAFA] border-b border-white/60 text-[#52667D] font-medium">
-                    <th className="py-2.5 px-3 w-10 text-center">
+                  <tr className="bg-white/75 border-b border-white/70 text-[#52667D] font-semibold">
+                    <th className="py-3 px-3 w-10 text-center">
                       <button
                         onClick={toggleSelectAll}
                         className="cursor-pointer text-[#52667D] hover:text-[#182637]"
@@ -519,95 +590,180 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                         )}
                       </button>
                     </th>
-                    <th className="py-2.5 px-4 w-28">Ref Code</th>
-                    <th className="py-2.5 px-4 w-32">Status</th>
-                    <th className="py-2.5 px-4 w-40">To</th>
-                    <th className="py-2.5 px-4">Message</th>
-                    <th className="py-2.5 px-4 w-32">Date</th>
-                    <th className="py-2.5 px-4 w-44 text-right">Moderation</th>
+                    <th className="py-3 px-3 w-28">Ref Code</th>
+                    <th className="py-3 px-3 w-28">Status</th>
+                    <th className="py-3 px-4">Message</th>
+                    <th className="py-3 px-3 w-32">Date</th>
+                    <th className="py-3 px-2 w-14 text-center">View</th>
+                    <th className="py-3 px-2 w-16 text-center">Approve</th>
+                    <th className="py-3 px-2 w-16 text-center">Review</th>
+                    <th className="py-3 px-2 w-16 text-center">Queue</th>
+                    <th className="py-3 px-2 w-16 text-center">Reject</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E7EB]">
+                <tbody className="divide-y divide-white/60">
                   {filteredSubmissions.map((sub) => {
                     const dbId = getDbId(sub);
+                    const hasPhotos = Boolean(sub.mediaAssets && sub.mediaAssets.length > 0);
                     return (
-                    <tr
-                      key={dbId}
-                      className={`hover:bg-[#FAFAFA] transition-colors ${
-                        selectedIds.has(dbId) ? "bg-[#F8FAFC]" : ""
-                      }`}
-                    >
-                      <td className="py-3 px-3 text-center">
-                        <button
-                          onClick={() => toggleSelect(dbId)}
-                          className="cursor-pointer text-[#52667D] hover:text-[#182637]"
-                        >
-                          {selectedIds.has(dbId) ? (
-                            <CheckSquare className="w-4 h-4 text-[#2563EB]" />
+                    <React.Fragment key={dbId}>
+                      <tr
+                        className={`hover:bg-white/50 transition-colors align-top ${
+                          selectedIds.has(dbId) ? "bg-[#2563EB]/5" : ""
+                        }`}
+                      >
+                        <td className="py-3.5 px-3 text-center">
+                          <button
+                            onClick={() => toggleSelect(dbId)}
+                            className="cursor-pointer text-[#52667D] hover:text-[#182637]"
+                          >
+                            {selectedIds.has(dbId) ? (
+                              <CheckSquare className="w-4 h-4 text-[#2563EB]" />
+                            ) : (
+                              <Square className="w-4 h-4 text-[#A3A3A3]" />
+                            )}
+                          </button>
+                        </td>
+                        <td className="py-3.5 px-3 font-mono text-[11px] font-semibold text-[#52667D] whitespace-nowrap">
+                          {sub.id}
+                        </td>
+                        <td className="py-3.5 px-3 whitespace-nowrap">
+                          {getStatusBadge(sub.status)}
+                        </td>
+                        <td className="py-3.5 px-4 text-[#182637] min-w-[260px]">
+                          {sub.slides && sub.slides.length > 1 ? (
+                            <div className="space-y-2">
+                              {sub.slides.map((sl) => (
+                                <div key={sl.id} className="space-y-0.5">
+                                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#2563EB]">
+                                    Slide {sl.slideOrder}
+                                  </span>
+                                  <p className="text-xs text-[#182637] leading-relaxed whitespace-pre-wrap break-words">
+                                    {sl.message}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
                           ) : (
-                            <Square className="w-4 h-4 text-[#A3A3A3]" />
+                            <p className="text-xs text-[#182637] leading-relaxed whitespace-pre-wrap break-words">
+                              {sub.message}
+                            </p>
                           )}
-                        </button>
-                      </td>
-                      <td className="py-3 px-4 font-mono text-[11px] text-[#52667D]">
-                        {sub.id}
-                      </td>
-                      <td className="py-3 px-4">
-                        {getStatusBadge(sub.status)}
-                      </td>
-                      <td className="py-3 px-4 font-medium text-[#182637] truncate max-w-[150px]">
-                        {sub.recipient || <span className="text-[#A3A3A3] font-normal">—</span>}
-                      </td>
-                      <td className="py-3 px-4 text-[#182637] line-clamp-2 max-w-md">
-                        {sub.message}
-                      </td>
-                      <td className="py-3 px-4 text-[#52667D] whitespace-nowrap">
-                        {formatDateTime(sub.createdAt)}
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <div className="inline-flex items-center gap-1">
+                          {sub.moderationNotes && (
+                            <div className="mt-2 p-2 bg-[#FEFCE8]/90 border border-[#FEF08A] rounded-xl text-[11px] text-[#854D0E]">
+                              Note: {sub.moderationNotes}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-3 text-[#52667D] whitespace-nowrap">
+                          {formatDateTime(sub.createdAt)}
+                        </td>
+                        <td className="py-3.5 px-2 text-center">
                           <button
                             onClick={() => handleSelectSubmission(sub)}
-                            className="p-1.5 text-[#52667D] hover:text-[#182637] hover:bg-[#E5E7EB] rounded cursor-pointer"
+                            className="p-2 text-[#52667D] hover:text-[#182637] hover:bg-white/80 rounded-xl cursor-pointer inline-flex items-center justify-center"
                             title="View Details"
+                            aria-label="View Details"
                           >
-                            <Eye className="w-3.5 h-3.5" />
+                            <Eye className="w-4 h-4" />
                           </button>
+                        </td>
+                        <td className="py-3.5 px-2 text-center">
                           <button
                             onClick={() => handleModerate(dbId, "approved")}
                             disabled={sub.status === "approved" || isSubmitting}
-                            className="p-1.5 text-[#16A34A] hover:bg-[#F0FDF4] rounded disabled:opacity-30 cursor-pointer"
+                            className="p-2 text-[#16A34A] hover:bg-[#F0FDF4] rounded-xl disabled:opacity-30 cursor-pointer inline-flex items-center justify-center"
                             title="Approve"
+                            aria-label="Approve"
                           >
-                            <Check className="w-3.5 h-3.5" />
+                            <Check className="w-4 h-4" />
                           </button>
+                        </td>
+                        <td className="py-3.5 px-2 text-center">
                           <button
                             onClick={() => handleModerate(dbId, "needs_review")}
                             disabled={sub.status === "needs_review" || isSubmitting}
-                            className="p-1.5 text-[#EA580C] hover:bg-[#FFF7ED] rounded disabled:opacity-30 cursor-pointer"
+                            className="p-2 text-[#EA580C] hover:bg-[#FFF7ED] rounded-xl disabled:opacity-30 cursor-pointer inline-flex items-center justify-center"
                             title="Mark Needs Review"
+                            aria-label="Needs Review"
                           >
-                            <HelpCircle className="w-3.5 h-3.5" />
+                            <HelpCircle className="w-4 h-4" />
                           </button>
+                        </td>
+                        <td className="py-3.5 px-2 text-center">
                           <button
                             onClick={() => handleModerate(dbId, "queued")}
                             disabled={sub.status === "queued" || isSubmitting}
-                            className="p-1.5 text-[#2563EB] hover:bg-[#EFF6FF] rounded disabled:opacity-30 cursor-pointer"
+                            className="p-2 text-[#2563EB] hover:bg-[#EFF6FF] rounded-xl disabled:opacity-30 cursor-pointer inline-flex items-center justify-center"
                             title="Queue for publishing"
+                            aria-label="Queue"
                           >
-                            <Clock className="w-3.5 h-3.5" />
+                            <Clock className="w-4 h-4" />
                           </button>
+                        </td>
+                        <td className="py-3.5 px-2 text-center">
                           <button
                             onClick={() => setConfirmRejectTarget({ dbId, displayCode: sub.id })}
                             disabled={sub.status === "rejected" || isSubmitting}
-                            className="p-1.5 text-[#DC2626] hover:bg-[#FEF2F2] rounded disabled:opacity-30 cursor-pointer"
+                            className="p-2 text-[#DC2626] hover:bg-[#FEF2F2] rounded-xl disabled:opacity-30 cursor-pointer inline-flex items-center justify-center"
                             title="Reject"
+                            aria-label="Reject"
                           >
-                            <X className="w-3.5 h-3.5" />
+                            <X className="w-4 h-4" />
                           </button>
-                        </div>
-                      </td>
-                    </tr>
+                        </td>
+                      </tr>
+
+                      {/* Additional Photo Preview Row (Uncropped + Slide Labels + Zoomable) */}
+                      {hasPhotos && (
+                        <tr className="bg-white/40">
+                          <td />
+                          <td colSpan={9} className="px-4 py-3">
+                            <div className="flex flex-wrap gap-3">
+                              {sub.mediaAssets!.map((asset) => (
+                                <div
+                                  key={asset.id}
+                                  className="bg-white/80 border border-[#6482A0]/25 rounded-2xl p-2.5 flex flex-col gap-2 max-w-xs"
+                                >
+                                  <div className="flex items-center justify-between gap-3 text-[11px]">
+                                    <span className="font-semibold text-[#2563EB] bg-[#2563EB]/10 px-2 py-0.5 rounded-full">
+                                      Foto Slide {asset.slideOrder}
+                                    </span>
+                                    <span className="text-[#52667D]">
+                                      {(asset.sizeBytes / 1024).toFixed(0)} KB
+                                    </span>
+                                  </div>
+                                  {asset.signedUrl ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setZoomedImage({
+                                          url: asset.signedUrl!,
+                                          label: `${sub.id} — Foto Slide ${asset.slideOrder}`,
+                                        })
+                                      }
+                                      className="relative group bg-[#F8FAFC] border border-[#6482A0]/20 rounded-xl p-1.5 flex items-center justify-center cursor-zoom-in"
+                                    >
+                                      <img
+                                        src={asset.signedUrl}
+                                        alt={`Foto Slide ${asset.slideOrder}`}
+                                        className="max-h-48 w-auto max-w-full object-contain rounded-lg"
+                                      />
+                                      <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#182637]/80 text-white text-[10px] font-medium">
+                                        <ZoomIn className="w-3 h-3" />
+                                        Perbesar
+                                      </span>
+                                    </button>
+                                  ) : (
+                                    <span className="text-xs text-[#52667D]">Preview tidak tersedia</span>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
                     );
                   })}
                 </tbody>
@@ -789,6 +945,34 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                 </Button>
               </div>
             </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Fullscreen Zoom / Lightbox Modal for Original Photo Inspection */}
+      {zoomedImage && (
+        <Modal
+          isOpen={true}
+          onClose={() => setZoomedImage(null)}
+          title={zoomedImage.label}
+          className="max-w-3xl"
+        >
+          <div className="flex flex-col items-center justify-center gap-3">
+            <div className="w-full bg-[#F8FAFC] border border-[#6482A0]/20 rounded-2xl p-2 flex items-center justify-center max-h-[75dvh] overflow-auto">
+              <img
+                src={zoomedImage.url}
+                alt={zoomedImage.label}
+                className="max-h-[70dvh] w-auto max-w-full object-contain rounded-xl"
+              />
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setZoomedImage(null)}
+            >
+              Tutup
+            </Button>
           </div>
         </Modal>
       )}
