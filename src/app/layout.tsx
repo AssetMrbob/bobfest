@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Geist_Mono } from "next/font/google";
+import { getCanonicalAppUrl } from "@/lib/constants";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -16,15 +17,18 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Kampung Inggris Fess — Tell ur untold story!",
-  description: "An anonymous community platform for Kampung Inggris students, alumni, visitors, and locals. Managed by Mr.BOB Kampung Inggris.",
+  metadataBase: new URL(getCanonicalAppUrl()),
+  title: "Kampung Inggris Fess",
+  description: "Cerita apa yang belum sempat kamu sampaikan? Kirim cerita anonim seputar Kampung Inggris.",
   icons: {
-    icon: "/favicon.ico",
+    icon: [{ url: "/favicon.png", type: "image/png" }],
+    shortcut: "/favicon.png",
+    apple: "/favicon.png",
   },
   openGraph: {
-    title: "Kampung Inggris Fess — Tell ur untold story!",
-    description: "An anonymous community platform for Kampung Inggris students, alumni, visitors, and locals. Managed by Mr.BOB Kampung Inggris.",
-    url: "https://www.instagram.com/kampunginggrisfess/",
+    title: "Kampung Inggris Fess",
+    description: "Cerita apa yang belum sempat kamu sampaikan? Kirim cerita anonim seputar Kampung Inggris.",
+    url: "/",
     siteName: "Kampung Inggris Fess",
     type: "website",
   },

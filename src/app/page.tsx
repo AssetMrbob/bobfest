@@ -1,6 +1,13 @@
+import type { Metadata } from "next";
 import { Header } from "@/components/public/header";
 import { SubmissionForm } from "@/components/public/submission-form";
 import { Footer } from "@/components/public/footer";
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: "/",
+  },
+};
 
 export default function HomePage() {
   return (

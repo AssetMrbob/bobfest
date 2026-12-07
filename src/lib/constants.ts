@@ -25,13 +25,26 @@ export const APP_CONFIG = {
   name: "Kampung Inggris Fess",
   shortName: "KIFess",
   tagline: "Tell ur untold story!",
-  description: "An anonymous community platform for Kampung Inggris students, alumni, visitors, and locals. Managed by Mr.BOB Kampung Inggris.",
+  description: "Cerita apa yang belum sempat kamu sampaikan? Kirim cerita anonim seputar Kampung Inggris.",
   communityPositioning: "An anonymous community platform for Kampung Inggris. Managed by Mr.BOB Kampung Inggris.",
+  officialUrl: "https://www.kampunginggrisfess.my.id",
+  fallbackUrl: "https://bobfest.vercel.app",
   instagramHandle: "kampunginggrisfess",
   instagramUrl: "https://www.instagram.com/kampunginggrisfess/",
   threadsHandle: "kampunginggrisfess",
   threadsUrl: "https://www.threads.com/@kampunginggrisfess",
 } as const;
+
+export function getCanonicalAppUrl(): string {
+  const envUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (envUrl && /^https?:\/\//i.test(envUrl)) {
+    return envUrl.replace(/\/+$/, "");
+  }
+  if (process.env.NODE_ENV === "production") {
+    return APP_CONFIG.officialUrl;
+  }
+  return "http://localhost:3000";
+}
 
 /**
  * Future Business Rules (Phase 02 Architecture)
