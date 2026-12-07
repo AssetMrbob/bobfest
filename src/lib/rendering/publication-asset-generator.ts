@@ -5,16 +5,30 @@ import sharp from "sharp";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { downloadAndValidateSlideImage } from "@/lib/storage/media-resolver";
 import { CustomTemplate } from "@/lib/types/template";
+import { loadParsedFont } from "./font-manager";
 import {
+  layoutTextWithGlyphMeasurement,
   renderFeedSlideJpeg,
   renderCompanionStoryJpeg,
 } from "./template-renderer";
+
+export interface SlideFontMeasurement {
+  slideOrder: number;
+  fontSize: number;
+  fits: boolean;
+  templateId: string;
+  templateCategory: string;
+}
 
 export interface GeneratePublicationAssetsResult {
   success: boolean;
   feedAssetPaths?: string[];
   storyAssetPath?: string;
+  feedBuffers?: Buffer[];
+  storyBuffer?: Buffer;
   templateVersionId?: string;
+  measuredFontSizes?: SlideFontMeasurement[];
+  sharedFontSize?: number;
   validationError?: string;
   error?: string;
 }
@@ -36,6 +50,8 @@ export async function generateAndPersistPublicationAssets(params: {
   templateId?: string;
   batchId?: string;
   publicationTimestamp?: Date | string;
+  dryRun?: boolean;
+  fitModeOverride?: "cover" | "contain";
 }): Promise<GeneratePublicationAssetsResult> {
   const adminClient = createAdminSupabaseClient();
   const { submissionId, templateId, batchId } = params;
@@ -110,7 +126,20 @@ export async function generateAndPersistPublicationAssets(params: {
   let slide1PhotoComposited = false;
   let pinnedTemplateId: string | undefined;
 
-  // 4. Render each slide (Fail-closed for any photo download, decode, or composition failure)
+  // 4. Pass 1: Resolve media, select template, and measure individual slide font sizes
+  interface PreparedSlide {
+    slide: (typeof slides)[number];
+    hasPhoto: boolean;
+    photoBuffer?: Buffer;
+    chosenTemplate: CustomTemplate;
+    measuredFontSize: number;
+    fits: boolean;
+    overflowReason?: string;
+  }
+
+  const preparedSlides: PreparedSlide[] = [];
+  const measuredFontSizes: SlideFontMeasurement[] = [];
+
   for (const s of slides) {
     // Strict slide media resolution:
     // - Match explicitly by slide_id === s.id
@@ -162,6 +191,81 @@ export async function generateAndPersistPublicationAssets(params: {
       }
     }
 
+    const msgBox = chosenTemplate.layout_config.message_box;
+    const isMessageVisible = msgBox && msgBox.visible !== false && Boolean(s.message && s.message.trim().length > 0);
+    let measuredFontSize = chosenTemplate.font_size_max;
+    let fits = true;
+    let overflowReason: string | undefined;
+
+    if (isMessageVisible) {
+      const { font } = await loadParsedFont(chosenTemplate.font_file_path);
+      const layout = layoutTextWithGlyphMeasurement(
+        font,
+        s.message,
+        msgBox,
+        chosenTemplate.font_size_min,
+        chosenTemplate.font_size_max,
+        chosenTemplate.line_height,
+        chosenTemplate.letter_spacing
+      );
+      measuredFontSize = layout.fontSize;
+      fits = layout.fits;
+      overflowReason = layout.overflowReason;
+    }
+
+    measuredFontSizes.push({
+      slideOrder: s.slide_order,
+      fontSize: measuredFontSize,
+      fits,
+      templateId: chosenTemplate.id,
+      templateCategory: chosenTemplate.category,
+    });
+
+    if (!fits) {
+      return {
+        success: false,
+        measuredFontSizes,
+        validationError: `Slide ${s.slide_order} overflow: ${overflowReason}. Publication held for admin review.`,
+      };
+    }
+
+    preparedSlides.push({
+      slide: s,
+      hasPhoto,
+      photoBuffer,
+      chosenTemplate,
+      measuredFontSize,
+      fits,
+      overflowReason,
+    });
+  }
+
+  // Pass 2: Calculate shared font size for multi-slide carousels
+  const isCarousel = preparedSlides.length > 1;
+  const sharedFontSize = isCarousel
+    ? Math.min(...preparedSlides.map((p) => p.measuredFontSize))
+    : preparedSlides[0]?.measuredFontSize;
+
+  if (isCarousel && sharedFontSize !== undefined) {
+    for (const p of preparedSlides) {
+      if (
+        sharedFontSize < p.chosenTemplate.font_size_min ||
+        sharedFontSize > p.chosenTemplate.font_size_max
+      ) {
+        return {
+          success: false,
+          measuredFontSizes,
+          sharedFontSize,
+          validationError: `Shared carousel font size (${sharedFontSize}px) violates Slide ${p.slide.slide_order} template limits (${p.chosenTemplate.font_size_min}px–${p.chosenTemplate.font_size_max}px). Publication held for admin review.`,
+        };
+      }
+    }
+  }
+
+  // 4b. Render each slide using sharedFontSize (for carousels) or optimal auto-fit (for single slide)
+  for (const p of preparedSlides) {
+    const { slide: s, hasPhoto, photoBuffer, chosenTemplate } = p;
+
     const renderRes = await renderFeedSlideJpeg({
       message: s.message,
       recipient: chosenTemplate.layout_config.show_recipient !== false ? sub.recipient : undefined,
@@ -173,11 +277,15 @@ export async function generateAndPersistPublicationAssets(params: {
       template: chosenTemplate,
       photoBuffer,
       publicationTimestamp: resolvedTimestamp,
+      overrideFontSize: isCarousel ? sharedFontSize : undefined,
+      fitModeOverride: params.fitModeOverride,
     });
 
     if (hasPhoto && !renderRes.photoComposited) {
       return {
         success: false,
+        measuredFontSizes,
+        sharedFontSize,
         validationError: `Slide ${s.slide_order} photo composition failed. Publication held for admin review.`,
       };
     }
@@ -190,75 +298,82 @@ export async function generateAndPersistPublicationAssets(params: {
     if (!renderRes.fits) {
       return {
         success: false,
+        measuredFontSizes,
+        sharedFontSize,
         validationError: `Slide ${s.slide_order} overflow: ${renderRes.overflowReason}. Publication held for admin review.`,
       };
     }
 
-    const expectedSha256 = createHash("sha256").update(renderRes.buffer).digest("hex");
+    if (!params.dryRun) {
+      const expectedSha256 = createHash("sha256").update(renderRes.buffer).digest("hex");
 
-    // Upload to bobfess-published storage bucket
-    const feedPath = `posts/${sub.public_code}_slide_${s.slide_order}_${Date.now()}.jpg`;
-    const { error: uploadErr } = await adminClient.storage
-      .from("bobfess-published")
-      .upload(feedPath, renderRes.buffer, {
-        contentType: "image/jpeg",
-        upsert: false,
-      });
+      // Upload to bobfess-published storage bucket
+      const feedPath = `posts/${sub.public_code}_slide_${s.slide_order}_${Date.now()}.jpg`;
+      const { error: uploadErr } = await adminClient.storage
+        .from("bobfess-published")
+        .upload(feedPath, renderRes.buffer, {
+          contentType: "image/jpeg",
+          upsert: false,
+        });
 
-    if (uploadErr) {
-      return {
-        success: false,
-        error: `Failed to persist feed slide ${s.slide_order} to storage: ${uploadErr.message}`,
-      };
+      if (uploadErr) {
+        return {
+          success: false,
+          error: `Failed to persist feed slide ${s.slide_order} to storage: ${uploadErr.message}`,
+        };
+      }
+
+      // Download & verify persisted asset integrity (checksum + exact dimensions)
+      const { data: verifyBlob, error: verifyDlErr } = await adminClient.storage
+        .from("bobfess-published")
+        .download(feedPath);
+
+      if (verifyDlErr || !verifyBlob) {
+        return {
+          success: false,
+          error: `Verification failed for uploaded slide asset ${feedPath}: ${verifyDlErr?.message || "missing"}`,
+        };
+      }
+
+      const persistedBuf = Buffer.from(await verifyBlob.arrayBuffer());
+      const persistedSha256 = createHash("sha256").update(persistedBuf).digest("hex");
+      if (persistedSha256 !== expectedSha256) {
+        return {
+          success: false,
+          error: `Checksum mismatch for persisted slide asset ${feedPath}.`,
+        };
+      }
+
+      const persistedMeta = await sharp(persistedBuf).metadata();
+      if (
+        persistedMeta.width !== chosenTemplate.dimensions.width ||
+        persistedMeta.height !== chosenTemplate.dimensions.height
+      ) {
+        return {
+          success: false,
+          error: `Dimension mismatch for persisted slide asset ${feedPath} (${persistedMeta.width}x${persistedMeta.height}).`,
+        };
+      }
+
+      feedAssetPaths.push(feedPath);
     }
-
-    // Download & verify persisted asset integrity (checksum + exact dimensions)
-    const { data: verifyBlob, error: verifyDlErr } = await adminClient.storage
-      .from("bobfess-published")
-      .download(feedPath);
-
-    if (verifyDlErr || !verifyBlob) {
-      return {
-        success: false,
-        error: `Verification failed for uploaded slide asset ${feedPath}: ${verifyDlErr?.message || "missing"}`,
-      };
-    }
-
-    const persistedBuf = Buffer.from(await verifyBlob.arrayBuffer());
-    const persistedSha256 = createHash("sha256").update(persistedBuf).digest("hex");
-    if (persistedSha256 !== expectedSha256) {
-      return {
-        success: false,
-        error: `Checksum mismatch for persisted slide asset ${feedPath}.`,
-      };
-    }
-
-    const persistedMeta = await sharp(persistedBuf).metadata();
-    if (
-      persistedMeta.width !== chosenTemplate.dimensions.width ||
-      persistedMeta.height !== chosenTemplate.dimensions.height
-    ) {
-      return {
-        success: false,
-        error: `Dimension mismatch for persisted slide asset ${feedPath} (${persistedMeta.width}x${persistedMeta.height}).`,
-      };
-    }
-
-    feedAssetPaths.push(feedPath);
     feedBuffers.push(renderRes.buffer);
   }
 
   // 5. Render Companion Story from Slide 1 (never from an invalid or incomplete Feed asset)
   let storyAssetPath: string | undefined;
+  let storyBuffer: Buffer | undefined;
   if (feedBuffers.length > 0) {
     if (slide1HadPhoto && !slide1PhotoComposited) {
       return {
         success: false,
+        measuredFontSizes,
+        sharedFontSize,
         validationError: "Companion Story cannot be generated from an incomplete Slide 1 Feed asset.",
       };
     }
 
-    const storyBuffer = await renderCompanionStoryJpeg(
+    storyBuffer = await renderCompanionStoryJpeg(
       feedBuffers[0],
       storyTemplate,
       undefined,
@@ -272,52 +387,54 @@ export async function generateAndPersistPublicationAssets(params: {
       }
     );
 
-    const storyExpectedSha = createHash("sha256").update(storyBuffer).digest("hex");
-    const sPath = `stories/${sub.public_code}_story_${Date.now()}.jpg`;
+    if (!params.dryRun) {
+      const storyExpectedSha = createHash("sha256").update(storyBuffer).digest("hex");
+      const sPath = `stories/${sub.public_code}_story_${Date.now()}.jpg`;
 
-    const { error: sUploadErr } = await adminClient.storage
-      .from("bobfess-published")
-      .upload(sPath, storyBuffer, {
-        contentType: "image/jpeg",
-        upsert: false,
-      });
+      const { error: sUploadErr } = await adminClient.storage
+        .from("bobfess-published")
+        .upload(sPath, storyBuffer, {
+          contentType: "image/jpeg",
+          upsert: false,
+        });
 
-    if (sUploadErr) {
-      return {
-        success: false,
-        error: `Failed to persist Companion Story to storage: ${sUploadErr.message}`,
-      };
+      if (sUploadErr) {
+        return {
+          success: false,
+          error: `Failed to persist Companion Story to storage: ${sUploadErr.message}`,
+        };
+      }
+
+      const { data: verifyStoryBlob, error: verifyStoryErr } = await adminClient.storage
+        .from("bobfess-published")
+        .download(sPath);
+
+      if (verifyStoryErr || !verifyStoryBlob) {
+        return {
+          success: false,
+          error: `Verification failed for uploaded Companion Story ${sPath}.`,
+        };
+      }
+
+      const persistedStoryBuf = Buffer.from(await verifyStoryBlob.arrayBuffer());
+      const storyPersistedSha = createHash("sha256").update(persistedStoryBuf).digest("hex");
+      if (storyPersistedSha !== storyExpectedSha) {
+        return {
+          success: false,
+          error: `Checksum mismatch for persisted Companion Story ${sPath}.`,
+        };
+      }
+
+      const storyMeta = await sharp(persistedStoryBuf).metadata();
+      if (storyMeta.width !== 1080 || storyMeta.height !== 1920) {
+        return {
+          success: false,
+          error: `Companion Story dimension mismatch (${storyMeta.width}x${storyMeta.height}).`,
+        };
+      }
+
+      storyAssetPath = sPath;
     }
-
-    const { data: verifyStoryBlob, error: verifyStoryErr } = await adminClient.storage
-      .from("bobfess-published")
-      .download(sPath);
-
-    if (verifyStoryErr || !verifyStoryBlob) {
-      return {
-        success: false,
-        error: `Verification failed for uploaded Companion Story ${sPath}.`,
-      };
-    }
-
-    const persistedStoryBuf = Buffer.from(await verifyStoryBlob.arrayBuffer());
-    const storyPersistedSha = createHash("sha256").update(persistedStoryBuf).digest("hex");
-    if (storyPersistedSha !== storyExpectedSha) {
-      return {
-        success: false,
-        error: `Checksum mismatch for persisted Companion Story ${sPath}.`,
-      };
-    }
-
-    const storyMeta = await sharp(persistedStoryBuf).metadata();
-    if (storyMeta.width !== 1080 || storyMeta.height !== 1920) {
-      return {
-        success: false,
-        error: `Companion Story dimension mismatch (${storyMeta.width}x${storyMeta.height}).`,
-      };
-    }
-
-    storyAssetPath = sPath;
   }
 
   // 6. Pin template version snapshot if template is in database
@@ -336,8 +453,8 @@ export async function generateAndPersistPublicationAssets(params: {
     }
   }
 
-  // 7. If batchId provided, persist directly to publication_batches
-  if (batchId) {
+  // 7. If batchId provided (and not dryRun), persist directly to publication_batches
+  if (batchId && !params.dryRun) {
     const { error: updateErr } = await adminClient
       .from("publication_batches")
       .update({
@@ -360,7 +477,11 @@ export async function generateAndPersistPublicationAssets(params: {
     success: true,
     feedAssetPaths,
     storyAssetPath,
+    feedBuffers: params.dryRun ? feedBuffers : undefined,
+    storyBuffer: params.dryRun ? storyBuffer : undefined,
     templateVersionId,
+    measuredFontSizes,
+    sharedFontSize,
   };
 }
 

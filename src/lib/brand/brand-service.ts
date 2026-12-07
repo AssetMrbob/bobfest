@@ -1,5 +1,6 @@
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { APP_CONFIG } from "@/lib/constants";
+import { BUILT_IN_DEFAULT_INSTAGRAM_CAPTION } from "@/lib/instagram/caption-resolver";
 
 export interface BrandSettings {
   brand_name: string;
@@ -29,7 +30,7 @@ export const DEFAULT_BRAND_SETTINGS: BrandSettings = {
   threads_url: APP_CONFIG.threadsUrl,
   managed_by: "Mr.BOB Kampung Inggris",
   footer_text: APP_CONFIG.description,
-  default_caption: "Tell ur untold story! 🍃\n\nKirim menfess kamu via link di bio.\n\n#kampunginggris #kampunginggrispare #kampunginggrisfess #menfess",
+  default_caption: BUILT_IN_DEFAULT_INSTAGRAM_CAPTION,
 };
 
 /**
@@ -60,7 +61,10 @@ export async function getBrandSettings(): Promise<BrandSettings> {
         threads_url: meta.threads_url || DEFAULT_BRAND_SETTINGS.threads_url,
         managed_by: meta.managed_by || DEFAULT_BRAND_SETTINGS.managed_by,
         footer_text: meta.footer_text || DEFAULT_BRAND_SETTINGS.footer_text,
-        default_caption: meta.default_caption || DEFAULT_BRAND_SETTINGS.default_caption,
+        default_caption:
+          meta.default_caption && meta.default_caption.trim().length > 0
+            ? meta.default_caption
+            : DEFAULT_BRAND_SETTINGS.default_caption,
         updated_at: data.updated_at,
       };
     }

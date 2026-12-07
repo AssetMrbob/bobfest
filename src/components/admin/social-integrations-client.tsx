@@ -92,7 +92,7 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
     threads_url: "https://www.threads.com/@kampunginggrisfess",
     managed_by: "Mr.BOB Kampung Inggris",
     footer_text: "An anonymous community platform for Kampung Inggris students, alumni, visitors, and locals. Managed by Mr.BOB Kampung Inggris.",
-    default_caption: "Tell ur untold story! 🍃\n\nKirim menfess kamu via link di bio.\n\n#kampunginggris #kampunginggrispare #kampunginggrisfess #menfess",
+    default_caption: "Ada cerita yang belum sempat kamu sampaikan?\n\nYuk, kirim Fess secara anonim melalui kampunginggrisfess.my.id\n\n#KampungInggrisFess #KampungInggris #Pare",
   });
 
   React.useEffect(() => {

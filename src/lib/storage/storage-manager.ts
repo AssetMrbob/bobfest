@@ -38,8 +38,48 @@ export interface ReservationResult {
 }
 
 /**
+ * Recursively sums object byte sizes in a Supabase Storage bucket prefix.
+ */
+async function sumBucketBytesRecursive(
+  adminClient: SupabaseClient<Database>,
+  bucket: string,
+  prefix: string = ""
+): Promise<number> {
+  let bytes = 0;
+  let offset = 0;
+  const limit = 100;
+
+  while (true) {
+    const { data: objects, error } = await adminClient.storage
+      .from(bucket)
+      .list(prefix, { limit, offset, sortBy: { column: "created_at", order: "desc" } });
+
+    if (error || !objects || objects.length === 0) {
+      break;
+    }
+
+    for (const obj of objects) {
+      const fullPath = prefix ? `${prefix}/${obj.name}` : obj.name;
+      if (obj.id === null || !obj.metadata) {
+        bytes += await sumBucketBytesRecursive(adminClient, bucket, fullPath);
+      } else if (typeof obj.metadata.size === "number") {
+        bytes += obj.metadata.size;
+      }
+    }
+
+    if (objects.length < limit) {
+      break;
+    }
+    offset += limit;
+  }
+
+  return bytes;
+}
+
+/**
  * Reconciles the database storage ledger against actual stored objects across ALL project buckets.
- * Lists all objects across bobfess-images, bobfess-videos, and bobfess-attachments.
+ * Recursively lists all objects across bobfess-images, bobfess-videos, bobfess-templates,
+ * bobfess-published (including posts/, stories/, threads-temp/), and bobfess-attachments.
  */
 export async function reconcileBucketStorage(
   adminClient: SupabaseClient<Database>
@@ -47,31 +87,7 @@ export async function reconcileBucketStorage(
   let totalStoredBytes = 0;
 
   for (const bucket of ALL_BOBFESS_BUCKETS) {
-    let offset = 0;
-    const limit = 100;
-    let hasMore = true;
-
-    while (hasMore) {
-      const { data: objects, error } = await adminClient.storage
-        .from(bucket)
-        .list("", { limit, offset, sortBy: { column: "created_at", order: "desc" } });
-
-      if (error || !objects) {
-        break;
-      }
-
-      for (const obj of objects) {
-        if (obj.metadata && typeof obj.metadata.size === "number") {
-          totalStoredBytes += obj.metadata.size;
-        }
-      }
-
-      if (objects.length < limit) {
-        hasMore = false;
-      } else {
-        offset += limit;
-      }
-    }
+    totalStoredBytes += await sumBucketBytesRecursive(adminClient, bucket);
   }
 
   // Atomically update ledger

@@ -38,13 +38,16 @@ export function layoutTextWithGlyphMeasurement(
   minFontSize: number = 24,
   maxFontSize: number = 44,
   lineHeightMultiplier: number = 1.35,
-  letterSpacing: number = 0
+  letterSpacing: number = 0,
+  overrideFontSize?: number
 ): TextLayoutResult {
-  let chosenFontSize = maxFontSize;
+  const effectiveMin = overrideFontSize !== undefined ? overrideFontSize : minFontSize;
+  const effectiveMax = overrideFontSize !== undefined ? overrideFontSize : maxFontSize;
+  let chosenFontSize = effectiveMax;
   let finalLines: string[] = [];
   let fits = false;
 
-  for (let size = maxFontSize; size >= minFontSize; size -= 1) {
+  for (let size = effectiveMax; size >= effectiveMin; size -= 1) {
     const lineHeight = Math.round(size * lineHeightMultiplier);
     const paragraphs = text.split("\n");
     const currentLines: string[] = [];
@@ -116,7 +119,7 @@ export function layoutTextWithGlyphMeasurement(
       break;
     }
 
-    if (size === minFontSize) {
+    if (size === effectiveMin) {
       chosenFontSize = size;
       finalLines = currentLines;
       fits = totalHeight <= box.height;
@@ -134,7 +137,7 @@ export function layoutTextWithGlyphMeasurement(
     fits,
     overflowReason: fits
       ? undefined
-      : `Text height (${totalHeight}px) exceeds bounding box height (${box.height}px) even at minimum font size (${minFontSize}px).`,
+      : `Text height (${totalHeight}px) exceeds bounding box height (${box.height}px) even at minimum font size (${effectiveMin}px).`,
   };
 }
 
@@ -209,8 +212,9 @@ export async function generateTextOverlaySvg(
   publicCode: string | null | undefined,
   slideOrder: number | null | undefined,
   template: CustomTemplate,
-  publicationTimestamp?: Date | string | null
-): Promise<{ svg: string; fits: boolean; overflowReason?: string }> {
+  publicationTimestamp?: Date | string | null,
+  overrideFontSize?: number
+): Promise<{ svg: string; fits: boolean; overflowReason?: string; fontSize: number }> {
   const { width, height } = template.dimensions;
   const { message_box, recipient_box, code_box, show_recipient, show_code, show_slide_number } =
     template.layout_config;
@@ -221,8 +225,8 @@ export async function generateTextOverlaySvg(
   const isMessageVisible = message_box && message_box.visible !== false && Boolean(message && message.trim().length > 0);
   let textLayout: TextLayoutResult = {
     lines: [],
-    fontSize: template.font_size_max,
-    lineHeight: Math.round(template.font_size_max * template.line_height),
+    fontSize: overrideFontSize ?? template.font_size_max,
+    lineHeight: Math.round((overrideFontSize ?? template.font_size_max) * template.line_height),
     totalHeight: 0,
     fits: true,
   };
@@ -236,7 +240,8 @@ export async function generateTextOverlaySvg(
       template.font_size_min,
       template.font_size_max,
       template.line_height,
-      template.letter_spacing
+      template.letter_spacing,
+      overrideFontSize
     );
 
     // Vertical alignment within message_box
@@ -314,6 +319,7 @@ export async function generateTextOverlaySvg(
     svg,
     fits: textLayout.fits,
     overflowReason: textLayout.overflowReason,
+    fontSize: textLayout.fontSize,
   };
 }
 
@@ -327,6 +333,8 @@ export interface RenderSlideOptions {
   overlayBuffer?: Buffer;
   photoBuffer?: Buffer;
   publicationTimestamp?: Date | string | null;
+  overrideFontSize?: number;
+  fitModeOverride?: "cover" | "contain";
 }
 
 /**
@@ -361,6 +369,7 @@ export async function renderFeedSlideJpeg(options: RenderSlideOptions): Promise<
   fits: boolean;
   overflowReason?: string;
   photoComposited: boolean;
+  fontSize: number;
 }> {
   const { message, recipient, publicCode, slideOrder, template } = options;
   const { width, height } = template.dimensions;
@@ -389,9 +398,18 @@ export async function renderFeedSlideJpeg(options: RenderSlideOptions): Promise<
   const mediaBox = template.layout_config.media_box;
   let photoComposited = false;
   if (photoBuf && mediaBox && mediaBox.visible !== false) {
-    const fitMode = mediaBox.fitMode || "cover";
+    const fitMode = options.fitModeOverride || mediaBox.fitMode || "cover";
     const resizedPhoto = await sharp(photoBuf)
-      .resize(mediaBox.width, mediaBox.height, { fit: fitMode, position: "centre" })
+      .rotate()
+      .ensureAlpha()
+      .resize(mediaBox.width, mediaBox.height, {
+        fit: fitMode,
+        position: "centre",
+        ...(fitMode === "contain"
+          ? { background: { r: 255, g: 255, b: 255, alpha: 0 } }
+          : {}),
+      })
+      .png()
       .toBuffer();
 
     composites.push({
@@ -428,7 +446,8 @@ export async function renderFeedSlideJpeg(options: RenderSlideOptions): Promise<
     publicCode,
     slideOrder,
     template,
-    options.publicationTimestamp
+    options.publicationTimestamp,
+    options.overrideFontSize
   );
   composites.push({
     input: Buffer.from(textRes.svg),
@@ -446,6 +465,7 @@ export async function renderFeedSlideJpeg(options: RenderSlideOptions): Promise<
     fits: textRes.fits,
     overflowReason: textRes.overflowReason,
     photoComposited,
+    fontSize: textRes.fontSize,
   };
 }
 

@@ -10,6 +10,9 @@ import {
   publishThreadsContainer,
 } from "@/lib/threads/threads-service";
 import { formatThreadsPayload } from "@/lib/threads/threads-formatter";
+import { prepareThreadsSlideMedia, PreparedThreadsSlideMedia } from "@/lib/threads/threads-media";
+import { getBrandSettings } from "@/lib/brand/brand-service";
+import { resolveInstagramCaption } from "@/lib/instagram/caption-resolver";
 
 // Helper to generate signed download URL for Meta server ingestion
 async function getSignedMediaUrl(bucket: string, path: string, expiresInSec: number = 3600): Promise<string | null> {
@@ -27,6 +30,10 @@ export interface DeliveryResult {
   permalink?: string;
   error?: string;
   payloadText?: string;
+  caption?: string;
+  hasPhoto?: boolean;
+  photoWidth?: number;
+  photoHeight?: number;
 }
 
 export interface PlatformPublishingReport {
@@ -101,17 +108,42 @@ export async function executeMultiPlatformPublishing(params: {
     .order("slide_order", { ascending: true })
     .limit(2);
 
-  const slideList: Array<{ slide_order: number; message: string }> =
-    slides && slides.length > 0
-      ? slides.map((s) => ({ slide_order: s.slide_order, message: s.message }))
-      : [{ slide_order: 1, message: submission.message }];
+  const hasExplicitSlides = Boolean(slides && slides.length > 0);
+  const slideRecords = hasExplicitSlides
+    ? slides!
+    : [{ id: "legacy-slide-1", slide_order: 1, message: submission.message }];
 
-  // 2. Read App Settings for channel enablement
+  const slideList: Array<{ slide_order: number; message: string }> = slideRecords.map((s) => ({
+    slide_order: s.slide_order,
+    message: s.message,
+  }));
+
+  // Fetch submission media_assets for strict slide association
+  const { data: mediaAssets } = await adminClient
+    .from("media_assets")
+    .select("id, submission_id, slide_id, storage_path, mime_type, status")
+    .eq("submission_id", submission.id);
+
+  // 2. Read App Settings & Brand Settings for channel enablement and caption resolution
   const { data: settings } = await adminClient
     .from("app_settings")
     .select("*")
     .eq("id", "global")
     .single();
+
+  const brandSettings = await getBrandSettings();
+  const resolvedInstagramCaption = resolveInstagramCaption({
+    batchCaption: batch.caption,
+    configuredDefaultCaption: brandSettings.default_caption,
+  });
+
+  // Persist resolved caption back to publication_batches if batch.caption was empty
+  if (!params.dryRun && (!batch.caption || batch.caption.trim().length === 0)) {
+    await adminClient
+      .from("publication_batches")
+      .update({ caption: resolvedInstagramCaption })
+      .eq("id", batch.id);
+  }
 
   const igFeedEnabled = settings?.instagram_feed_enabled !== false;
   const igStoryEnabled = settings?.instagram_story_enabled !== false && igFeedEnabled;
@@ -153,6 +185,7 @@ export async function executeMultiPlatformPublishing(params: {
         status: "published",
         mediaId: "dry_run_feed_id",
         permalink: "https://instagram.com/p/dry_run",
+        caption: resolvedInstagramCaption,
       });
       igFeedSuccess = true;
     } else {
@@ -175,7 +208,7 @@ export async function executeMultiPlatformPublishing(params: {
           signedUrls.push(sUrl);
         }
 
-        const caption = batch.caption || `#KampungInggrisFess #${submission.public_code}`;
+        const caption = resolvedInstagramCaption;
         let containerRes: { containerId?: string; error?: string };
 
         if (signedUrls.length === 1) {
@@ -340,8 +373,52 @@ export async function executeMultiPlatformPublishing(params: {
     },
   });
 
-  let threadsRootId: string | undefined;
+  // Preflight Threads media attachments (strict slide association, EXIF strip, signed URL)
   const existingThreadsMain = deliveryMap.get("threads:threads_main");
+  const existingThreadsReply = deliveryMap.get("threads:threads_reply");
+  const activeMediaAssets = mediaAssets || [];
+  let slide1MediaRes: { success: boolean; media?: PreparedThreadsSlideMedia; error?: string } = {
+    success: true,
+    media: { slideOrder: 1, hasPhoto: false },
+  };
+  let slide2MediaRes: { success: boolean; media?: PreparedThreadsSlideMedia; error?: string } = {
+    success: true,
+    media: { slideOrder: 2, hasPhoto: false },
+  };
+
+  if (threadsEnabled && slideRecords.length > 0 && !(existingThreadsMain?.status === "published")) {
+    slide1MediaRes = await prepareThreadsSlideMedia(adminClient, {
+      submissionId: submission.id,
+      publicCode: submission.public_code,
+      slideId: slideRecords[0].id,
+      slideOrder: 1,
+      totalSlides: slideRecords.length,
+      hasExplicitSlides,
+      mediaAssets: activeMediaAssets,
+      dryRun: params.dryRun,
+    });
+  }
+
+  if (
+    threadsEnabled &&
+    threadsReplyEnabled &&
+    threadsPayload.replyPost &&
+    slideRecords.length > 1 &&
+    !(existingThreadsReply?.status === "published")
+  ) {
+    slide2MediaRes = await prepareThreadsSlideMedia(adminClient, {
+      submissionId: submission.id,
+      publicCode: submission.public_code,
+      slideId: slideRecords[1].id,
+      slideOrder: 2,
+      totalSlides: slideRecords.length,
+      hasExplicitSlides,
+      mediaAssets: activeMediaAssets,
+      dryRun: params.dryRun,
+    });
+  }
+
+  let threadsRootId: string | undefined;
 
   if (existingThreadsMain && existingThreadsMain.status === "published") {
     threadsRootId = existingThreadsMain.published_media_id || undefined;
@@ -356,7 +433,29 @@ export async function executeMultiPlatformPublishing(params: {
   } else if (threadsEnabled && slideList.length > 0) {
     const rootText = threadsPayload.rootPost.text;
 
-    if (threadsPayload.rootPost.exceedsLimit) {
+    if (!slide1MediaRes.success) {
+      const errMsg = slide1MediaRes.error || "Threads Slide 1 photo validation failed.";
+      deliveries.push({
+        platform: "threads",
+        publicationType: "threads_main",
+        status: "failed",
+        error: errMsg,
+        payloadText: rootText,
+        hasPhoto: true,
+      });
+
+      if (!params.dryRun) {
+        await adminClient.from("platform_deliveries").upsert({
+          batch_id: batch.id,
+          submission_id: submission.id,
+          platform: "threads",
+          publication_type: "threads_main",
+          status: "failed",
+          scheduled_time: new Date().toISOString(),
+          sanitized_error_message: errMsg,
+        }, { onConflict: "batch_id,platform,publication_type" });
+      }
+    } else if (threadsPayload.rootPost.exceedsLimit) {
       deliveries.push({
         platform: "threads",
         publicationType: "threads_main",
@@ -383,6 +482,9 @@ export async function executeMultiPlatformPublishing(params: {
           mediaId: "dry_run_threads_root_id",
           permalink: "https://threads.net/@kampunginggrisfess/post/dry_run",
           payloadText: rootText,
+          hasPhoto: slide1MediaRes.media?.hasPhoto || false,
+          photoWidth: slide1MediaRes.media?.width,
+          photoHeight: slide1MediaRes.media?.height,
         });
         threadsRootId = "dry_run_threads_root_id";
       } else {
@@ -397,7 +499,10 @@ export async function executeMultiPlatformPublishing(params: {
         }, { onConflict: "batch_id,platform,publication_type" });
 
         try {
-          const containerRes = await createThreadsContainer({ text: rootText });
+          const containerRes = await createThreadsContainer({
+            text: rootText,
+            imageUrl: slide1MediaRes.media?.signedUrl,
+          });
           if (containerRes.error || !containerRes.containerId) {
             throw new Error(containerRes.error || "Failed to create Threads main container");
           }
@@ -421,6 +526,9 @@ export async function executeMultiPlatformPublishing(params: {
             mediaId: threadsRootId,
             permalink: pubRes.permalink,
             payloadText: rootText,
+            hasPhoto: slide1MediaRes.media?.hasPhoto || false,
+            photoWidth: slide1MediaRes.media?.width,
+            photoHeight: slide1MediaRes.media?.height,
           });
 
           await adminClient.from("platform_deliveries").update({
@@ -454,7 +562,6 @@ export async function executeMultiPlatformPublishing(params: {
   // - Publish the first message as the root post.
   // - Publish the second message as a reply to the root post.
   // - Do not add any slide numbering or continuation labels.
-  const existingThreadsReply = deliveryMap.get("threads:threads_reply");
   if (existingThreadsReply && existingThreadsReply.status === "published") {
     deliveries.push({
       platform: "threads",
@@ -467,7 +574,29 @@ export async function executeMultiPlatformPublishing(params: {
   } else if (threadsReplyEnabled && threadsPayload.replyPost) {
     const rawSlide2Text = threadsPayload.replyPost.text;
 
-    if (!threadsRootId) {
+    if (!slide2MediaRes.success) {
+      const errMsg = slide2MediaRes.error || "Threads Slide 2 photo validation failed.";
+      deliveries.push({
+        platform: "threads",
+        publicationType: "threads_reply",
+        status: "failed",
+        error: errMsg,
+        payloadText: rawSlide2Text,
+        hasPhoto: true,
+      });
+
+      if (!params.dryRun) {
+        await adminClient.from("platform_deliveries").upsert({
+          batch_id: batch.id,
+          submission_id: submission.id,
+          platform: "threads",
+          publication_type: "threads_reply",
+          status: "failed",
+          scheduled_time: new Date().toISOString(),
+          sanitized_error_message: errMsg,
+        }, { onConflict: "batch_id,platform,publication_type" });
+      }
+    } else if (!threadsRootId) {
       deliveries.push({
         platform: "threads",
         publicationType: "threads_reply",
@@ -483,6 +612,9 @@ export async function executeMultiPlatformPublishing(params: {
         mediaId: "dry_run_threads_reply_id",
         permalink: "https://threads.net/@kampunginggrisfess/post/dry_run_reply",
         payloadText: rawSlide2Text,
+        hasPhoto: slide2MediaRes.media?.hasPhoto || false,
+        photoWidth: slide2MediaRes.media?.width,
+        photoHeight: slide2MediaRes.media?.height,
       });
     } else if (threadsPayload.replyPost.exceedsLimit) {
       deliveries.push({
@@ -517,6 +649,7 @@ export async function executeMultiPlatformPublishing(params: {
         const replyContainer = await createThreadsContainer({
           text: rawSlide2Text,
           replyToId: threadsRootId,
+          imageUrl: slide2MediaRes.media?.signedUrl,
         });
 
         if (replyContainer.error || !replyContainer.containerId) {
@@ -541,6 +674,9 @@ export async function executeMultiPlatformPublishing(params: {
           mediaId: replyPub.publishedMediaId,
           permalink: replyPub.permalink,
           payloadText: rawSlide2Text,
+          hasPhoto: slide2MediaRes.media?.hasPhoto || false,
+          photoWidth: slide2MediaRes.media?.width,
+          photoHeight: slide2MediaRes.media?.height,
         });
 
         await adminClient.from("platform_deliveries").update({
