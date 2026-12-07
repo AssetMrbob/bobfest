@@ -71,7 +71,7 @@ async function SettingsContent() {
               <select
                 name="accept_submissions"
                 defaultValue={settings.accept_submissions ? "true" : "false"}
-                className="w-full h-11 sm:h-9 px-3 text-base sm:text-xs bg-[#FFFFFF] border border-white/75 rounded-[10px] text-[#182637] focus:ring-1 focus:ring-[#2563EB]"
+                className="w-full h-11 sm:h-9 px-3 text-base sm:text-xs bg-white/90 border border-[#6482A0]/30 rounded-2xl text-[#182637] shadow-[inset_0_1px_2px_rgba(30,80,130,0.06)] focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 focus:outline-none"
               >
                 <option value="true">Enabled (Accepting incoming submissions)</option>
                 <option value="false">Paused (Reject new submissions with friendly notice)</option>
@@ -152,7 +152,7 @@ async function SettingsContent() {
               <select
                 name="moderation_mode"
                 defaultValue={settings.moderation_mode || "AI_ASSISTED"}
-                className="w-full h-11 sm:h-9 px-3 text-base sm:text-xs bg-[#FFFFFF] border border-white/75 rounded-[10px] text-[#182637] focus:ring-1 focus:ring-[#2563EB]"
+                className="w-full h-11 sm:h-9 px-3 text-base sm:text-xs bg-white/90 border border-[#6482A0]/30 rounded-2xl text-[#182637] shadow-[inset_0_1px_2px_rgba(30,80,130,0.06)] focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 focus:outline-none"
               >
                 <option value="AI_ASSISTED">AI_ASSISTED (Recommend decision, admin confirms)</option>
                 <option value="SMART_AUTOMATIC">SMART_AUTOMATIC (Auto-queue safe, human review for doubts)</option>
@@ -199,7 +199,7 @@ async function SettingsContent() {
               <select
                 name="auto_publish_enabled"
                 defaultValue={settings.auto_publish_enabled ? "true" : "false"}
-                className="w-full h-11 sm:h-9 px-3 text-base sm:text-xs bg-[#FFFFFF] border border-white/75 rounded-[10px] text-[#182637] focus:ring-1 focus:ring-[#2563EB]"
+                className="w-full h-11 sm:h-9 px-3 text-base sm:text-xs bg-white/90 border border-[#6482A0]/30 rounded-2xl text-[#182637] shadow-[inset_0_1px_2px_rgba(30,80,130,0.06)] focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 focus:outline-none"
               >
                 <option value="false">Disabled (Manual trigger only until Phase 04)</option>
                 <option value="true">Enabled (Automated publish at scheduled slots)</option>

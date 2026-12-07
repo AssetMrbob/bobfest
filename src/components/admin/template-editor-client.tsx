@@ -849,8 +849,8 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
 
   return (
     <div className="space-y-4">
-      {/* Top Studio Bar */}
-      <div className="glass-panel rounded-3xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      {/* Top Studio Bar (Opaque Solid White) */}
+      <div className="bg-white border border-[#E5E7EB] rounded-2xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-lg font-bold tracking-tight text-[#182637]">
@@ -1654,12 +1654,16 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
             </div>
           )}
 
-          {/* Main Visual Display Area */}
+          {/* Main Visual Display Area (Opaque Solid Neutral Light-Gray Workspace) */}
           <div
             ref={canvasRef}
             onMouseMove={handleMouseMoveCanvas}
             onMouseUp={handleMouseUpCanvas}
-            className="bg-[#1F2937]/5 border border-[#E5E7EB] rounded-2xl p-6 flex flex-col items-center justify-center min-h-[560px] overflow-auto select-none relative"
+            style={{
+              backgroundImage: "radial-gradient(rgba(24, 38, 55, 0.10) 1px, transparent 1px)",
+              backgroundSize: "16px 16px",
+            }}
+            className="bg-[#F0F1F3] border border-[#E5E7EB] rounded-2xl p-6 flex flex-col items-center justify-center min-h-[560px] overflow-auto select-none relative shadow-inner"
           >
             {activeTab === "editor" ? (
               /* Interactive Canvas with Canva-like Controls */

@@ -21,7 +21,7 @@ export function Header() {
             rel="noopener noreferrer"
             aria-label="Instagram Kampung Inggris Fess"
             title="Instagram"
-            className="w-10 h-10 inline-flex items-center justify-center rounded-full bg-white/60 hover:bg-white/95 text-[#2563EB] border border-white/80 transition-colors"
+            className="w-10 h-10 inline-flex items-center justify-center rounded-full bg-white/65 hover:bg-white/95 text-[#2563EB] border border-[#6482A0]/25 shadow-[inset_0_1px_1px_rgba(255,255,255,0.95),0_4px_10px_rgba(30,80,130,0.08)] transition-colors"
           >
             <InstagramIcon className="w-4 h-4" />
           </a>
@@ -31,7 +31,7 @@ export function Header() {
             rel="noopener noreferrer"
             aria-label="Threads Kampung Inggris Fess"
             title="Threads"
-            className="w-10 h-10 inline-flex items-center justify-center rounded-full bg-white/60 hover:bg-white/95 text-[#182637] border border-white/80 transition-colors"
+            className="w-10 h-10 inline-flex items-center justify-center rounded-full bg-white/65 hover:bg-white/95 text-[#182637] border border-[#6482A0]/25 shadow-[inset_0_1px_1px_rgba(255,255,255,0.95),0_4px_10px_rgba(30,80,130,0.08)] transition-colors"
           >
             <ThreadsIcon className="w-4 h-4" />
           </a>

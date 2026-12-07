@@ -292,8 +292,8 @@ export function SubmissionForm() {
           )}
 
           {/* SLIDE 1 CARD */}
-          <div className="bg-white/55 border border-white/75 rounded-2xl p-4 space-y-3">
-            <div className="flex items-center justify-between text-xs pb-1.5 border-b border-white/60">
+          <div className="bg-white/45 border border-[#6482A0]/22 shadow-[inset_0_1px_1px_rgba(255,255,255,0.90)] rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between text-xs pb-1.5 border-b border-[#6482A0]/15">
               <span className="font-semibold text-[#182637]">Slide 1</span>
               <span className="text-[11px] font-mono text-[#52667D]">
                 {slide1.message.length} / 500
@@ -310,7 +310,7 @@ export function SubmissionForm() {
               disabled={formState === "submitting"}
               maxLength={500}
               rows={4}
-              className="text-base sm:text-sm bg-white/75"
+              className="text-base sm:text-sm"
             />
             {errors.message && (
               <span className="text-xs font-medium text-red-600">{errors.message}</span>
@@ -344,8 +344,8 @@ export function SubmissionForm() {
 
           {/* SLIDE 2 CARD (Expandable) */}
           {hasSecondSlide ? (
-            <div className="bg-white/55 border border-[#60A5FA]/50 rounded-2xl p-4 space-y-3">
-              <div className="flex items-center justify-between text-xs pb-1.5 border-b border-white/60">
+            <div className="bg-white/45 border border-[#2563EB]/35 shadow-[inset_0_1px_1px_rgba(255,255,255,0.90)] rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between text-xs pb-1.5 border-b border-[#6482A0]/15">
                 <span className="font-semibold text-[#182637]">Slide 2</span>
                 <div className="flex items-center gap-3">
                   <span className="text-[11px] font-mono text-[#52667D]">
@@ -379,7 +379,7 @@ export function SubmissionForm() {
                 disabled={formState === "submitting"}
                 maxLength={500}
                 rows={4}
-                className="text-base sm:text-sm bg-white/75"
+                className="text-base sm:text-sm"
               />
 
               <MediaAttachment
@@ -411,7 +411,7 @@ export function SubmissionForm() {
             <button
               type="button"
               onClick={() => setHasSecondSlide(true)}
-              className="w-full py-2.5 border border-dashed border-[#52667D]/30 hover:border-[#2563EB]/60 bg-white/40 hover:bg-white/65 rounded-2xl text-xs font-semibold text-[#52667D] hover:text-[#2563EB] inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+              className="w-full py-2.5 border border-dashed border-[#6482A0]/40 hover:border-[#2563EB]/70 bg-white/50 hover:bg-white/80 rounded-2xl text-xs font-semibold text-[#52667D] hover:text-[#2563EB] shadow-[inset_0_1px_1px_rgba(255,255,255,0.85)] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Tambah slide</span>

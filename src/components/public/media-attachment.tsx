@@ -172,7 +172,7 @@ export function MediaAttachment({
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={disabled || uploading}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-white/80 bg-white/70 hover:bg-white/95 text-xs font-semibold text-[#182637] transition-all min-h-[40px] shadow-xs cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[#6482A0]/30 bg-white/85 hover:bg-white text-xs font-semibold text-[#182637] shadow-[inset_0_1px_1px_rgba(255,255,255,0.95),0_3px_10px_rgba(30,80,130,0.08)] transition-colors min-h-[40px] cursor-pointer"
           >
             <ImageIcon className="w-4 h-4 text-[#2563EB]" />
             <span>Tambah foto</span>
