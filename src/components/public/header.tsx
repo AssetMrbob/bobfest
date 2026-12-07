@@ -5,8 +5,8 @@ import { APP_CONFIG } from "@/lib/constants";
 
 export function Header() {
   return (
-    <header className="w-full sticky top-0 z-30 pt-[max(0.85rem,env(safe-area-inset-top,0.85rem))] px-4 sm:px-5">
-      <div className="max-w-[560px] mx-auto glass-pill rounded-full px-4 sm:px-5 h-14 flex items-center justify-between">
+    <header className="w-full">
+      <div className="glass-pill rounded-full px-4 sm:px-5 h-14 flex items-center justify-between">
         <Link
           href="/"
           className="min-h-[44px] inline-flex items-center hover:opacity-90 transition-opacity"

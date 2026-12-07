@@ -8,8 +8,8 @@ export function Footer() {
   const [modalState, setModalState] = React.useState<"guidelines" | "privacy" | null>(null);
 
   return (
-    <footer className="w-full px-4 sm:px-5 pb-[max(1.5rem,env(safe-area-inset-bottom,1.5rem))] pt-2 mt-auto">
-      <div className="max-w-[560px] mx-auto glass-pill rounded-3xl px-4 py-3 flex flex-col items-center gap-1.5 text-xs text-[#52667D]">
+    <footer className="w-full mt-auto">
+      <div className="glass-pill rounded-3xl px-4 py-3 flex flex-col items-center gap-1.5 text-xs text-[#52667D]">
         <div className="flex items-center gap-x-2 gap-y-1 flex-wrap justify-center">
           <button
             type="button"

@@ -11,6 +11,7 @@ import {
   setIdempotencyPersistent,
 } from "@/lib/security/rate-limit";
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
+import { consumeUploadSessionForSubmission } from "@/lib/security/upload-auth";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { generateTrackingToken, hashTrackingToken } from "@/lib/security/tracking-token";
 import { estimatePublicationSchedule } from "@/lib/publishing/queue-estimator";
@@ -60,7 +61,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { message, recipient, turnstileToken, idempotencyKey, mediaAttachment, slides } = body;
+    const { message, recipient, turnstileToken, uploadSessionToken, idempotencyKey, mediaAttachment, slides } = body;
 
     const rawSlides: IncomingSlide[] = Array.isArray(slides) && slides.length > 0
       ? slides
@@ -130,10 +131,14 @@ export async function POST(request: NextRequest) {
 
     const supabase = createAdminSupabaseClient();
 
-    // 5. Concurrent Pre-Checks: Rate Limit, Turnstile, Idempotency, App Settings
+    const hasMediaInSlides = validatedSlides.some((s) => Boolean(s.mediaAttachment));
+
+    // 5. Concurrent Pre-Checks: Rate Limit, Security Verification, Idempotency, App Settings
     const [rateLimit, turnstileCheck, existingPublicCode, settingsRes] = await Promise.all([
       checkRateLimitPersistent(supabase, clientHmac, 5, 10),
-      verifyTurnstileToken(turnstileToken, ip),
+      turnstileToken || !hasMediaInSlides || !uploadSessionToken
+        ? verifyTurnstileToken(turnstileToken, ip)
+        : consumeUploadSessionForSubmission(supabase, uploadSessionToken, clientHmac),
       checkIdempotencyPersistent(supabase, effectiveIdempotencyKey),
       supabase
         .from("app_settings")

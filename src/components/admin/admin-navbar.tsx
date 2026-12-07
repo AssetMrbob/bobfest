@@ -24,8 +24,8 @@ export function AdminNavbar() {
 
   return (
     <>
-      <div className="px-3.5 sm:px-4 md:px-0 pt-[max(0.75rem,env(safe-area-inset-top,0.75rem))] md:pt-0 sticky top-0 z-40">
-        <header className="h-14 glass-panel-strong rounded-full px-4 sm:px-5 flex items-center justify-between max-w-6xl mx-auto">
+      <div className="sticky top-2 md:top-0 z-40">
+        <header className="h-14 glass-panel-strong rounded-full px-4 sm:px-5 flex items-center justify-between w-full">
           <div className="flex items-center gap-2">
             {/* Hamburger toggle with 44×44px touch target */}
             <button

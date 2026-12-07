@@ -66,30 +66,32 @@ export function TrackingClient({ data }: { data: TrackingDataProps }) {
   const showSchedule = data.status !== "rejected" && data.status !== "published" && data.schedule;
 
   return (
-    <div className="liquid-bg-public min-h-dvh text-[#182637] flex flex-col justify-between">
-      {/* Top Floating Glass Header */}
-      <header className="w-full sticky top-0 z-30 pt-[max(0.85rem,env(safe-area-inset-top,0.85rem))] px-4 sm:px-5">
-        <div className="max-w-[560px] mx-auto glass-pill rounded-full px-4 sm:px-5 h-14 flex items-center justify-between">
-          <Link
-            href="/"
-            className="min-h-[44px] inline-flex items-center hover:opacity-90 transition-opacity"
-          >
-            <BrandLogo size="md" />
-          </Link>
+    <div className="liquid-bg-public min-h-dvh text-[#182637] flex flex-col justify-center items-center px-3 sm:px-5 py-4 sm:py-8 pb-[max(1.5rem,env(safe-area-inset-bottom,1.5rem))]">
+      {/* Unified Outer Master Container */}
+      <div className="w-full max-w-[560px] mx-auto glass-master-container rounded-[30px] sm:rounded-[32px] p-3 sm:p-5 flex flex-col gap-4 sm:gap-5">
+        {/* Top Floating Glass Header */}
+        <header className="w-full">
+          <div className="glass-pill rounded-full px-4 sm:px-5 h-14 flex items-center justify-between">
+            <Link
+              href="/"
+              className="min-h-[44px] inline-flex items-center hover:opacity-90 transition-opacity"
+            >
+              <BrandLogo size="md" />
+            </Link>
 
-          <button
-            type="button"
-            onClick={handleRefresh}
-            className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/60 hover:bg-white/90 text-xs font-semibold text-[#182637] border border-white/80 transition-colors cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-[#2563EB] ${isRefreshing ? "animate-spin" : ""}`} />
-            <span>Perbarui</span>
-          </button>
-        </div>
-      </header>
+            <button
+              type="button"
+              onClick={handleRefresh}
+              className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/75 hover:bg-white text-xs font-semibold text-[#182637] border border-[#6482A0]/25 shadow-[inset_0_1px_1px_rgba(255,255,255,0.95)] transition-colors cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-[#2563EB] ${isRefreshing ? "animate-spin" : ""}`} />
+              <span>Perbarui</span>
+            </button>
+          </div>
+        </header>
 
-      {/* Main Content */}
-      <main className="flex-1 max-w-[560px] w-full mx-auto px-4 sm:px-5 py-6 sm:py-8 space-y-5">
+        {/* Main Content */}
+        <main className="w-full space-y-4">
         {/* Current Status Card */}
         <div className="glass-panel-strong rounded-[28px] p-6 space-y-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -231,12 +233,13 @@ export function TrackingClient({ data }: { data: TrackingDataProps }) {
             </Link>
           </div>
         </div>
-      </main>
+        </main>
 
-      {/* Footer */}
-      <footer className="pb-6 px-4 text-center text-[11px] text-[#52667D]">
-        <p>Anonim · Jadwal tayang: 12.00, 15.00, dan 19.00 WIB</p>
-      </footer>
+        {/* Footer inside Master Container */}
+        <footer className="glass-pill rounded-3xl px-4 py-3 text-center text-[11px] text-[#52667D]">
+          <p>Anonim · Jadwal tayang: 12.00, 15.00, dan 19.00 WIB</p>
+        </footer>
+      </div>
     </div>
   );
 }

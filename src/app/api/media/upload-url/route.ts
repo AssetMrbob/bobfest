@@ -10,10 +10,16 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
-import { getClientHmac } from "@/lib/security/rate-limit";
+import { getClientHmac, checkRateLimitPersistent } from "@/lib/security/rate-limit";
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
+import {
+  issueUploadSessionToken,
+  verifyUploadSessionToken,
+} from "@/lib/security/upload-auth";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getBucketForMediaType, runFifoStorageCleanup } from "@/lib/storage/storage-manager";
+
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 const ALLOWED_MIME_TYPES: Record<string, { mediaType: "image" | "video"; ext: string }> = {
   "image/jpeg": { mediaType: "image", ext: "jpg" },
@@ -34,7 +40,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
     }
 
-    const { mimeType, turnstileToken } = body;
+    const { mimeType, fileSize, turnstileToken, uploadSessionToken } = body;
+
+    if (typeof fileSize === "number" && (fileSize <= 0 || fileSize > MAX_IMAGE_SIZE_BYTES)) {
+      return NextResponse.json(
+        { error: "Ukuran foto maksimal 5 MB." },
+        { status: 400 }
+      );
+    }
 
     if (!mimeType || typeof mimeType !== "string" || !ALLOWED_MIME_TYPES[mimeType]) {
       if (mimeType && mimeType.startsWith("video/")) {
@@ -52,22 +65,63 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Anti-bot check
+    // Anti-bot & rate-limit checks
     const forwardedFor = request.headers.get("x-forwarded-for") || "";
     const ip = forwardedFor.split(",")[0].trim() || "127.0.0.1";
     const userAgent = request.headers.get("user-agent") || "unknown";
+    const clientHmac = getClientHmac(ip, userAgent);
 
-    if (process.env.NODE_ENV === "production") {
-      const turnstileResult = await verifyTurnstileToken(turnstileToken, ip);
-      if (!turnstileResult.success) {
+    const rateLimit = await checkRateLimitPersistent(supabase, clientHmac, 15, 10);
+    if (!rateLimit.success) {
+      return NextResponse.json(
+        { error: "Terlalu banyak permintaan unggah foto. Silakan tunggu sebentar." },
+        { status: 429 }
+      );
+    }
+
+    let activeUploadSessionToken: string | undefined;
+
+    if (uploadSessionToken) {
+      const sessionCheck = verifyUploadSessionToken(uploadSessionToken, clientHmac);
+      if (!sessionCheck.valid) {
         return NextResponse.json(
-          { error: turnstileResult.message || "Bot verification failed." },
+          {
+            error: sessionCheck.expired
+              ? "Sesi keamanan kedaluwarsa. Muat ulang verifikasi keamanan."
+              : "Sesi unggahan tidak valid.",
+            code: sessionCheck.expired ? "SESSION_EXPIRED" : "INVALID_SESSION",
+          },
           { status: 403 }
         );
       }
+      activeUploadSessionToken = uploadSessionToken;
+    } else if (process.env.NODE_ENV === "production") {
+      const turnstileResult = await verifyTurnstileToken(turnstileToken, ip);
+      if (!turnstileResult.success) {
+        return NextResponse.json(
+          {
+            error: turnstileResult.message || "Bot verification failed.",
+            code: "TURNSTILE_FAILED",
+          },
+          { status: 403 }
+        );
+      }
+      activeUploadSessionToken = issueUploadSessionToken(clientHmac);
+    } else {
+      // Development mode: verify if token/secret configured, and always issue session token
+      const turnstileResult = await verifyTurnstileToken(turnstileToken, ip);
+      if (!turnstileResult.success) {
+        return NextResponse.json(
+          {
+            error: turnstileResult.message || "Bot verification failed.",
+            code: "TURNSTILE_FAILED",
+          },
+          { status: 403 }
+        );
+      }
+      activeUploadSessionToken = issueUploadSessionToken(clientHmac);
     }
 
-    const clientHmac = getClientHmac(ip, userAgent);
     const mediaConfig = ALLOWED_MIME_TYPES[mimeType];
 
     // Generate unique unguessable storage path
@@ -102,8 +156,16 @@ export async function POST(request: NextRequest) {
       reservation = initialData[0];
     }
 
-    // 2. If capacity exceeded, trigger automatic FIFO cleanup and retry once
-    if (initialError || (reservation && !reservation.allowed)) {
+    if (initialError) {
+      console.error("Storage reservation RPC error:", initialError.message);
+      return NextResponse.json(
+        { error: "Gagal menyiapkan kapasitas unggahan. Silakan coba lagi." },
+        { status: 500 }
+      );
+    }
+
+    // 2. Only if capacity exceeded, trigger automatic FIFO cleanup and retry once
+    if (reservation && !reservation.allowed) {
       console.warn("Storage capacity exceeded. Initiating FIFO cleanup...");
       const cleanupResult = await runFifoStorageCleanup(supabase, 20971520); // Reclaim at least 20MB
 
@@ -158,6 +220,7 @@ export async function POST(request: NextRequest) {
       token: uploadSign.token,
       bucket: targetBucket,
       reservationToken,
+      uploadSessionToken: activeUploadSessionToken,
       mediaType: mediaConfig.mediaType,
       maxSizeBytes: reservation.reserved_size,
     });

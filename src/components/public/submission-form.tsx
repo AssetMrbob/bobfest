@@ -34,10 +34,16 @@ export function SubmissionForm() {
   const isTurnstileEnabled = Boolean(siteKey && !siteKey.includes("placeholder"));
 
   const [turnstileToken, setTurnstileToken] = React.useState("");
+  const [uploadSessionToken, setUploadSessionToken] = React.useState<string | null>(null);
   const [turnstileError, setTurnstileError] = React.useState<string | null>(null);
   const [turnstileResetSignal, setTurnstileResetSignal] = React.useState(0);
-  const [isMediaUploading, setIsMediaUploading] = React.useState(false);
+  const [slide1Uploading, setSlide1Uploading] = React.useState(false);
+  const [slide2Uploading, setSlide2Uploading] = React.useState(false);
+  const [slide1UploadFailed, setSlide1UploadFailed] = React.useState(false);
+  const [slide2UploadFailed, setSlide2UploadFailed] = React.useState(false);
   const [formState, setFormState] = React.useState<FormSubmissionState>("idle");
+  const isMediaUploading = slide1Uploading || slide2Uploading;
+  const hasFailedMediaUpload = slide1UploadFailed || (hasSecondSlide && slide2UploadFailed);
   const [errors, setErrors] = React.useState<FormErrors>({});
   const [publicCode, setPublicCode] = React.useState<string | null>(null);
   const [trackingToken, setTrackingToken] = React.useState<string | null>(null);
@@ -93,7 +99,11 @@ export function SubmissionForm() {
       }
     }
 
-    if (isTurnstileEnabled && !turnstileToken) {
+    if (hasFailedMediaUpload) {
+      newErrors.general = "Foto gagal diunggah. Coba lagi atau hapus foto sebelum mengirim.";
+    }
+
+    if (isTurnstileEnabled && !turnstileToken && !uploadSessionToken) {
       newErrors.general = "Mohon selesaikan verifikasi keamanan terlebih dahulu.";
     }
 
@@ -143,6 +153,7 @@ export function SubmissionForm() {
           mediaAttachment: slide1.mediaAttachment || undefined,
           slides: slidesPayload,
           turnstileToken: turnstileToken || undefined,
+          uploadSessionToken: uploadSessionToken || undefined,
         }),
       });
 
@@ -151,6 +162,9 @@ export function SubmissionForm() {
       if (!response.ok) {
         setFormState("error");
         setTurnstileToken("");
+        if (response.status === 403) {
+          setUploadSessionToken(null);
+        }
         setTurnstileResetSignal((n) => n + 1);
         setErrors({
           general: data.error || "Gagal mengirim Fess. Silakan coba lagi.",
@@ -159,6 +173,7 @@ export function SubmissionForm() {
       }
 
       setTurnstileToken("");
+      setUploadSessionToken(null);
       setPublicCode(data.publicCode || null);
       setTrackingToken(data.trackingToken || null);
       if (data.estimatedSchedule?.formattedWib) {
@@ -191,7 +206,12 @@ export function SubmissionForm() {
     setSlide1({ message: "", mediaAttachment: null, hasMediaPermission: false });
     setSlide2({ message: "", mediaAttachment: null, hasMediaPermission: false });
     setHasSecondSlide(false);
+    setSlide1Uploading(false);
+    setSlide2Uploading(false);
+    setSlide1UploadFailed(false);
+    setSlide2UploadFailed(false);
     setTurnstileToken("");
+    setUploadSessionToken(null);
     setTurnstileError(null);
     setTurnstileResetSignal((n) => n + 1);
     setErrors({});
@@ -201,6 +221,23 @@ export function SubmissionForm() {
     setCopiedLink(false);
     setFormState("idle");
   };
+
+  const handleSessionTokenIssued = React.useCallback(
+    (token: string, consumedTurnstile: boolean) => {
+      setUploadSessionToken(token);
+      if (consumedTurnstile) {
+        setTurnstileToken("");
+        setTurnstileResetSignal((n) => n + 1);
+      }
+    },
+    []
+  );
+
+  const handleSessionExpired = React.useCallback(() => {
+    setUploadSessionToken(null);
+    setTurnstileToken("");
+    setTurnstileResetSignal((n) => n + 1);
+  }, []);
 
   return (
     <div className="w-full">
@@ -324,7 +361,13 @@ export function SubmissionForm() {
                   hasMediaPermission: media ? prev.hasMediaPermission : false,
                 }))
               }
-              onUploadingChange={setIsMediaUploading}
+              onUploadingChange={setSlide1Uploading}
+              onUploadErrorChange={setSlide1UploadFailed}
+              turnstileToken={turnstileToken}
+              uploadSessionToken={uploadSessionToken}
+              isTurnstileEnabled={isTurnstileEnabled}
+              onSessionTokenIssued={handleSessionTokenIssued}
+              onSessionExpired={handleSessionExpired}
               disabled={formState === "submitting"}
             />
             {slide1.mediaAttachment && (
@@ -355,6 +398,8 @@ export function SubmissionForm() {
                     type="button"
                     onClick={() => {
                       setHasSecondSlide(false);
+                      setSlide2Uploading(false);
+                      setSlide2UploadFailed(false);
                       setSlide2({
                         message: "",
                         mediaAttachment: null,
@@ -390,7 +435,13 @@ export function SubmissionForm() {
                     hasMediaPermission: media ? prev.hasMediaPermission : false,
                   }))
                 }
-                onUploadingChange={setIsMediaUploading}
+                onUploadingChange={setSlide2Uploading}
+                onUploadErrorChange={setSlide2UploadFailed}
+                turnstileToken={turnstileToken}
+                uploadSessionToken={uploadSessionToken}
+                isTurnstileEnabled={isTurnstileEnabled}
+                onSessionTokenIssued={handleSessionTokenIssued}
+                onSessionExpired={handleSessionExpired}
                 disabled={formState === "submitting"}
               />
               {slide2.mediaAttachment && (
@@ -442,7 +493,8 @@ export function SubmissionForm() {
             disabled={
               formState === "submitting" ||
               isMediaUploading ||
-              (isTurnstileEnabled && !turnstileToken)
+              hasFailedMediaUpload ||
+              (isTurnstileEnabled && !turnstileToken && !uploadSessionToken)
             }
             className="w-full h-12 rounded-full text-sm font-semibold"
           >
@@ -450,7 +502,9 @@ export function SubmissionForm() {
               ? "Sedang mengirim..."
               : isMediaUploading
               ? "Mengunggah foto..."
-              : isTurnstileEnabled && !turnstileToken
+              : hasFailedMediaUpload
+              ? "Perbaiki unggahan foto terlebih dahulu"
+              : isTurnstileEnabled && !turnstileToken && !uploadSessionToken
               ? "Menunggu verifikasi keamanan..."
               : "Kirim Fess"}
           </Button>

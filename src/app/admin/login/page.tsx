@@ -31,23 +31,24 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="liquid-bg-admin min-h-dvh flex flex-col justify-center items-center px-4 py-8 sm:py-12 pb-[max(2rem,env(safe-area-inset-bottom))]">
-      <div className="w-full max-w-sm">
+    <div className="liquid-bg-admin min-h-dvh flex flex-col justify-center items-center px-3 sm:px-4 py-6 sm:py-12 pb-[max(2rem,env(safe-area-inset-bottom))]">
+      {/* Unified Outer Master Container */}
+      <div className="w-full max-w-md glass-master-container rounded-[30px] sm:rounded-[32px] p-4 sm:p-6 space-y-4">
         {/* Brand */}
-        <div className="mb-6 text-center flex flex-col items-center">
+        <div className="text-center flex flex-col items-center">
           <Link
             href="/"
             className="min-h-[44px] inline-flex items-center justify-center hover:opacity-90 transition-opacity"
           >
             <BrandLogo size="lg" align="center" />
           </Link>
-          <p className="text-xs font-medium text-[#52667D] mt-1.5">
+          <p className="text-xs font-medium text-[#52667D] mt-1">
             Admin & Moderation Portal · Managed by Mr.BOB
           </p>
         </div>
 
         {/* Security / Provisioning Notice */}
-        <div className="mb-4 p-3.5 glass-panel rounded-2xl text-xs text-[#52667D] flex items-start gap-2.5">
+        <div className="p-3.5 glass-panel rounded-2xl text-xs text-[#52667D] flex items-start gap-2.5">
           <ShieldCheck className="w-4 h-4 shrink-0 text-[#2563EB] mt-0.5" />
           <p className="leading-relaxed">
             Secured via Supabase Auth. Only pre-provisioned administrators in <code>admin_profiles</code> can authenticate.
@@ -57,7 +58,7 @@ export default function AdminLoginPage() {
         {error && (
           <div
             role="alert"
-            className="mb-4 p-3.5 bg-red-500/15 border border-red-500/25 rounded-2xl text-xs font-medium text-red-700 flex items-start gap-2"
+            className="p-3.5 bg-red-500/15 border border-red-500/25 rounded-2xl text-xs font-medium text-red-700 flex items-start gap-2"
           >
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
             <p className="flex-1 leading-relaxed">{error}</p>
@@ -67,7 +68,7 @@ export default function AdminLoginPage() {
         {/* Login Form */}
         <form
           onSubmit={handleSubmit}
-          className="glass-panel-strong rounded-[28px] p-5 sm:p-6 space-y-4"
+          className="glass-panel-strong rounded-[26px] p-5 sm:p-6 space-y-4"
         >
           <div>
             <label

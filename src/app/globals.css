@@ -72,6 +72,7 @@ body {
 
 /* Reflective Liquid Glass Surfaces */
 @layer components {
+  .glass-master-container,
   .glass-panel,
   .glass-panel-strong,
   .glass-panel-readable,
@@ -79,6 +80,7 @@ body {
     position: relative;
   }
 
+  .glass-master-container::before,
   .glass-panel::before,
   .glass-panel-strong::before,
   .glass-panel-readable::before,
@@ -101,6 +103,21 @@ body {
     -webkit-mask-composite: xor;
     mask-composite: exclude;
     pointer-events: none;
+  }
+
+  .glass-master-container {
+    background: linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.38) 0%,
+      rgba(255, 255, 255, 0.22) 100%
+    );
+    backdrop-filter: blur(24px) saturate(140%);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.95),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.32),
+      inset 0 -3px 8px rgba(70, 110, 160, 0.08),
+      0 8px 24px rgba(30, 80, 130, 0.12);
   }
 
   .glass-panel {
@@ -190,6 +207,7 @@ body {
 }
 
 @supports not (backdrop-filter: blur(1px)) {
+  .glass-master-container,
   .glass-panel,
   .glass-panel-strong,
   .glass-panel-readable,
