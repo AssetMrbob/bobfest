@@ -478,7 +478,7 @@ export async function renderCompanionStoryJpeg(
           width,
           height,
           channels: 4,
-          background: { r: 250, g: 250, b: 250, alpha: 1 },
+          background: { r: 255, g: 255, b: 255, alpha: 1 },
         },
       });
 
