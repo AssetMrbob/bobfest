@@ -1,5 +1,6 @@
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { processSubmissionModeration, getAiQuotaUsage } from "@/lib/gemini/moderation-worker";
+import { normalizeModerationMode } from "@/lib/gemini/types";
 
 export interface ModerationBatchResult {
   processed: number;
@@ -34,14 +35,14 @@ export async function runAutomatedModerationBatch(maxItems: number = 5): Promise
     errors: [],
   };
 
-  // 1. Check app_settings for moderation mode
+  // 1. Check app_settings for canonical moderation mode
   const { data: settings } = await adminClient
     .from("app_settings")
     .select("moderation_mode")
     .eq("id", "global")
     .maybeSingle();
 
-  const moderationMode = (settings?.moderation_mode as string) || "ai_assisted";
+  const moderationMode = normalizeModerationMode(settings?.moderation_mode);
 
   // 2. Check remaining AI quota
   const quota = await getAiQuotaUsage();
@@ -73,28 +74,19 @@ export async function runAutomatedModerationBatch(maxItems: number = 5): Promise
     }
 
     try {
-      // Check if submission has media attachments
-      const { count: mediaCount } = await adminClient
-        .from("media_assets")
-        .select("id", { count: "exact", head: true })
-        .eq("submission_id", sub.id);
-
-      const hasMedia = mediaCount !== null && mediaCount > 0;
-
-      // In smart_auto mode, media attachments STRICTLY require human review
-      if (hasMedia && moderationMode === "smart_auto") {
-        // Skip auto-approval, require human review
-        result.needsReview++;
-        continue;
-      }
-
       const modResult = await processSubmissionModeration(sub.id);
 
       result.processed++;
-      if (modResult.success) {
-        if (modResult.result?.category === "safe") {
+      if (modResult.success && modResult.result) {
+        if (
+          moderationMode === "smart_auto" &&
+          modResult.result.decision === "approved" &&
+          modResult.result.risk_level === "low" &&
+          !modResult.result.requires_human_review &&
+          modResult.result.detected_flags.length === 0
+        ) {
           result.approved++;
-        } else if (modResult.result?.category === "hate_speech_harassment") {
+        } else if (modResult.result.decision === "rejected") {
           result.rejected++;
         } else {
           result.needsReview++;

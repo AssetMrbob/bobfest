@@ -2,6 +2,7 @@ import { getAppSettings, saveAppSettings, getSystemLogs, getAiQuotaStatus } from
 import { getAutomationStatusAction } from "@/app/admin/automation-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { normalizeModerationMode } from "@/lib/gemini/types";
 import { Save, ShieldCheck, HardDrive, AlertCircle, Sparkles, Share2 } from "lucide-react";
 import { InstagramIcon } from "@/components/ui/icons";
 import { SystemLogsClient } from "@/components/admin/system-logs-client";
@@ -151,12 +152,12 @@ async function SettingsContent() {
               </label>
               <select
                 name="moderation_mode"
-                defaultValue={settings.moderation_mode || "AI_ASSISTED"}
+                defaultValue={normalizeModerationMode(settings.moderation_mode)}
                 className="w-full h-11 sm:h-9 px-3 text-base sm:text-xs bg-white/90 border border-[#6482A0]/30 rounded-2xl text-[#182637] shadow-[inset_0_1px_2px_rgba(30,80,130,0.06)] focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 focus:outline-none"
               >
-                <option value="AI_ASSISTED">AI_ASSISTED (Recommend decision, admin confirms)</option>
-                <option value="SMART_AUTOMATIC">SMART_AUTOMATIC (Auto-queue safe, human review for doubts)</option>
-                <option value="MANUAL">MANUAL (Bypass AI, all to manual review)</option>
+                <option value="ai_assisted">AI Assisted (Recommend decision, admin confirms)</option>
+                <option value="smart_auto">Smart Auto (Auto-approve low-risk text; human review for doubts/media)</option>
+                <option value="manual">Manual (Bypass AI, all to manual review)</option>
               </select>
               <span className="text-[11px] text-[#52667D] mt-1 block">
                 Instagram auto-publish remains disabled regardless of AI mode.

@@ -211,6 +211,31 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
     }
   };
 
+  const getModerationBadge = (moderationStatus?: string, status?: SubmissionStatus) => {
+    const key = moderationStatus || "";
+    const badgeMap: Record<string, { label: string; cls: string }> = {
+      ai_approved: { label: "AI Approved", cls: "bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]" },
+      ai_needs_review: { label: "Needs Review", cls: "bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]" },
+      ai_rejected_recommended: { label: "AI Rejection Recommended", cls: "bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]" },
+      ai_rejected: { label: "AI Rejection Recommended", cls: "bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]" },
+      approved: { label: "Manually Approved", cls: "bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]" },
+      rejected: { label: "Rejected", cls: "bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]" },
+      ai_error: { label: "AI Error", cls: "bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]" },
+      budget_exhausted_manual: { label: "AI Budget Exhausted", cls: "bg-[#FEFCE8] text-[#A16207] border border-[#FEF08A]" },
+      image_privacy_review: { label: "Image Privacy Review", cls: "bg-[#EEF2FF] text-[#4338CA] border border-[#C7D2FE]" },
+      manual_review_queued: { label: "Needs Review", cls: "bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]" },
+    };
+
+    const resolved = badgeMap[key] || (status === "needs_review" ? badgeMap.ai_needs_review : null);
+    if (!resolved) return null;
+
+    return (
+      <span className={`inline-block mt-1 px-2 py-0.5 text-[10px] font-semibold rounded ${resolved.cls}`}>
+        {resolved.label}
+      </span>
+    );
+  };
+
   const getStatusBadge = (status: SubmissionStatus) => {
     const styles = {
       queued: "bg-[#EFF6FF] text-[#1D4ED8]",
@@ -628,7 +653,10 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                           {sub.id}
                         </td>
                         <td className="py-3.5 px-3 whitespace-nowrap">
-                          {getStatusBadge(sub.status)}
+                          <div className="flex flex-col items-start">
+                            {getStatusBadge(sub.status)}
+                            {getModerationBadge((sub as { moderationStatus?: string }).moderationStatus, sub.status)}
+                          </div>
                         </td>
                         <td className="py-3.5 px-4 text-[#182637] min-w-[260px]">
                           {sub.slides && sub.slides.length > 1 ? (

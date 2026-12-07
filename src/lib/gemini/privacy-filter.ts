@@ -31,16 +31,8 @@ export function inspectPrivacyAndLocalSafety(
 ): PrivacyCheckResult {
   const detectedSensitivePatterns: string[] = [];
 
-  // 1. Mandatory rule: If submission has media attachment, it requires manual human review
-  if (hasMedia) {
-    return {
-      canSendToGemini: false,
-      privacyFlagged: false,
-      reason: "Submission contains media attachment; requires human moderator review.",
-      detectedSensitivePatterns: ["media_attachment"],
-    };
-  }
-
+  // 1. Optional media gate: if media is present and external image check is not permitted,
+  //    mark media_attachment while still scanning text for PII/prompt-injection.
   const combinedText = `${recipient || ""} ${message}`.trim();
 
   // 2. Email detection
@@ -96,6 +88,15 @@ export function inspectPrivacyAndLocalSafety(
       privacyFlagged: false,
       reason: "Prompt injection markers detected.",
       detectedSensitivePatterns: ["suspected_prompt_injection"],
+    };
+  }
+
+  if (hasMedia) {
+    return {
+      canSendToGemini: false,
+      privacyFlagged: false,
+      reason: "Submission contains media attachment; requires privacy-safe image screening or human review.",
+      detectedSensitivePatterns: ["media_attachment"],
     };
   }
 

@@ -9,6 +9,7 @@ import { performTokenHealthAndRefresh } from "@/lib/publishing/token-maintenance
 import { performStorageMaintenance } from "@/lib/publishing/storage-maintenance";
 import { runAutomatedModerationBatch } from "@/lib/gemini/automated-moderation-runner";
 import { evaluatePublicationSlot } from "@/lib/publishing/slot-manager";
+import { normalizeModerationMode } from "@/lib/gemini/types";
 import { getAiQuotaUsage } from "@/lib/gemini/moderation-worker";
 
 export interface AutomationDashboardData {
@@ -121,7 +122,7 @@ export async function getAutomationStatusAction(): Promise<AutomationDashboardDa
 
   return {
     masterAutomationEnabled: settings?.master_automation_enabled === true,
-    moderationMode: (settings?.moderation_mode as "manual" | "ai_assisted" | "smart_auto") || "ai_assisted",
+    moderationMode: normalizeModerationMode(settings?.moderation_mode),
     catchupWindowMinutes: settings?.catchup_window_minutes || 30,
     instagramFeedEnabled: settings?.instagram_feed_enabled !== false,
     instagramStoryEnabled: settings?.instagram_story_enabled !== false,
@@ -162,7 +163,7 @@ export async function updateAutomationSettingsAction(data: {
     .from("app_settings")
     .update({
       master_automation_enabled: data.masterAutomationEnabled,
-      moderation_mode: data.moderationMode,
+      moderation_mode: normalizeModerationMode(data.moderationMode),
       catchup_window_minutes: data.catchupWindowMinutes,
       updated_at: new Date().toISOString(),
     })

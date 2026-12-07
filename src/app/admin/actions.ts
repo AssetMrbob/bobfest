@@ -11,6 +11,7 @@ import { SubmissionStatus } from "@/lib/supabase/types";
 import { getStorageLedgerMetrics, reconcileBucketStorage, runFifoStorageCleanup } from "@/lib/storage/storage-manager";
 import { isGeminiConfigured, getGeminiModelName } from "@/lib/gemini/moderation-service";
 import { getAiQuotaUsage, processSubmissionModeration, runPendingModerationWorker } from "@/lib/gemini/moderation-worker";
+import { normalizeModerationMode } from "@/lib/gemini/types";
 import { evaluatePublicationSlot, reservePublicationSlot } from "@/lib/publishing/slot-manager";
 import { generateAndPersistPublicationAssets } from "@/lib/rendering/publication-asset-generator";
 import { resolveStorageLocation } from "@/lib/storage/media-resolver";
@@ -583,7 +584,7 @@ export async function saveAppSettings(formData: FormData) {
 
   const acceptSubmissions = formData.get("accept_submissions") === "true";
   const autoPublishEnabled = formData.get("auto_publish_enabled") === "true";
-  const moderationMode = formData.get("moderation_mode")?.toString() || "AI_ASSISTED";
+  const moderationMode = normalizeModerationMode(formData.get("moderation_mode")?.toString());
   const dailyBudgetStr = formData.get("daily_ai_request_budget")?.toString() || "50";
   const dailyBudget = Math.max(1, parseInt(dailyBudgetStr, 10) || 50);
 

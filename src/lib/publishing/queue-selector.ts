@@ -76,12 +76,16 @@ export async function selectNextEligibleSubmission(
   }
 
   // 3. Filter candidates
+  const ALLOWED_MODERATION_STATUSES = new Set(["approved", "ai_approved"]);
   const eligible = approvedSubmissions.filter((sub) => {
     // Exclude if already in a batch or slot
     if (excludedSubmissionIds.has(sub.id)) return false;
 
     // Exclude synthetic test submissions
     if (sub.public_code.toUpperCase().startsWith("TEST")) return false;
+
+    // Strictly require human approval or verified Smart Auto approval
+    if (!ALLOWED_MODERATION_STATUSES.has(sub.moderation_status)) return false;
 
     return true;
   });

@@ -9,6 +9,7 @@ import { performStorageMaintenance } from "./storage-maintenance";
 import { recoverStaleJobs } from "./stale-job-recovery";
 import { processSubmissionModeration } from "@/lib/gemini/moderation-worker";
 import { runAutomatedModerationBatch } from "@/lib/gemini/automated-moderation-runner";
+import { normalizeModerationMode } from "@/lib/gemini/types";
 import { Json } from "@/lib/supabase/types";
 
 export interface WorkerExecutionOptions {
@@ -71,7 +72,7 @@ export async function runBackgroundWorker(
     .maybeSingle();
 
   const isAutomationEnabled = settings?.master_automation_enabled === true;
-  const moderationMode = settings?.moderation_mode || "ai_assisted";
+  const moderationMode = normalizeModerationMode(settings?.moderation_mode);
   const catchupMinutes = settings?.catchup_window_minutes || 30;
 
   // 2. Evaluate current WIB slot
