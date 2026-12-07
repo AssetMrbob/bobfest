@@ -110,6 +110,11 @@ export async function runBackgroundWorker(
 
   // Independent Storage Maintenance Execution
   if (options.triggerSource === "storage_maintenance") {
+    if (options.dryRun) {
+      summary.durationMs = Date.now() - startTime;
+      summary.message = "Dry-run complete (no storage maintenance mutations).";
+      return summary;
+    }
     const maintLock = await DistributedLockManager.acquireLock("lock:storage_maintenance", 300, workerId);
     if (!maintLock.acquired) {
       summary.status = "locked";
@@ -134,6 +139,11 @@ export async function runBackgroundWorker(
 
   // Independent Token Health and Refresh Execution
   if (options.triggerSource === "token_maintenance") {
+    if (options.dryRun) {
+      summary.durationMs = Date.now() - startTime;
+      summary.message = "Dry-run complete (no token maintenance mutations).";
+      return summary;
+    }
     const tokenLock = await DistributedLockManager.acquireLock("lock:token_maintenance", 120, workerId);
     if (!tokenLock.acquired) {
       summary.status = "locked";
@@ -172,6 +182,21 @@ export async function runBackgroundWorker(
     }
   }
 
+  // Diagnostic / Dry-run safety: Never mutate storage, stale jobs, heartbeats, batches, or slots
+  if (options.dryRun) {
+    if (!isAutomationEnabled) {
+      summary.status = "skipped_disabled";
+      summary.message = "Dry-run complete (automation disabled, no database mutations).";
+      summary.durationMs = Date.now() - startTime;
+      return summary;
+    }
+    const selection = await selectNextEligibleSubmission(1);
+    summary.actionsTaken.submissionsConsidered = selection.totalEligible;
+    summary.message = `Dry-run complete (no database mutations). Eligible approved submissions: ${selection.totalEligible}.`;
+    summary.durationMs = Date.now() - startTime;
+    return summary;
+  }
+
   // Master automation gate: No force-run option may bypass master_automation_enabled
   if (!isAutomationEnabled) {
     summary.status = "skipped_disabled";
@@ -184,15 +209,6 @@ export async function runBackgroundWorker(
 
     summary.durationMs = Date.now() - startTime;
     await updateSchedulerHeartbeat(adminClient, summary);
-    return summary;
-  }
-
-  // Diagnostic / Dry-run safety: Never create real batches, reserve slots, or mutate deliveries
-  if (options.dryRun) {
-    const selection = await selectNextEligibleSubmission(1);
-    summary.actionsTaken.submissionsConsidered = selection.totalEligible;
-    summary.message = `Dry-run complete (no database mutations). Eligible approved submissions: ${selection.totalEligible}.`;
-    summary.durationMs = Date.now() - startTime;
     return summary;
   }
 
