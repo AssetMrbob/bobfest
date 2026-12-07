@@ -34,13 +34,35 @@ async function main() {
     assert.ok(live, `Missing active ${cat} template in DB`);
     assert.ok(backed, `Missing active ${cat} template in backup`);
     assert.equal(live.id, backed.id, `${cat} active template ID changed`);
-    assert.equal(
-      live.background_storage_path,
-      backed.background_storage_path,
-      `${cat} background_storage_path was altered`
-    );
+    if (cat === "story") {
+      assert.equal(
+        live.background_storage_path,
+        null,
+        "Story v3 intentionally uses a solid white background with background_storage_path: null"
+      );
+    } else {
+      assert.equal(
+        live.background_storage_path,
+        backed.background_storage_path,
+        `${cat} background_storage_path was altered`
+      );
+    }
     assert.equal(live.font_family, backed.font_family, `${cat} font_family was altered`);
-    assert.deepEqual(live.layout_config, backed.layout_config, `${cat} layout_config was altered`);
+
+    if (cat === "photo_feed") {
+      const liveLayout = live.layout_config as Record<string, unknown>;
+      const backedLayout = backed.layout_config as Record<string, unknown>;
+      const liveMediaBox = liveLayout.media_box as Record<string, unknown>;
+      const backedMediaBox = backedLayout.media_box as Record<string, unknown>;
+      assert.equal(liveMediaBox.fitMode, "contain", "photo_feed media_box.fitMode must be contain");
+      assert.deepEqual(
+        { ...liveLayout, media_box: { ...liveMediaBox, fitMode: backedMediaBox.fitMode } },
+        backedLayout,
+        "photo_feed layout_config (other than media_box.fitMode) was altered"
+      );
+    } else {
+      assert.deepEqual(live.layout_config, backed.layout_config, `${cat} layout_config was altered`);
+    }
   }
 
   // 2. Verify Story explicit false flags are preserved
