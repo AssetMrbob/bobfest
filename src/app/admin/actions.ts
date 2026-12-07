@@ -13,6 +13,7 @@ import { isGeminiConfigured, getGeminiModelName } from "@/lib/gemini/moderation-
 import { getAiQuotaUsage, processSubmissionModeration, runPendingModerationWorker } from "@/lib/gemini/moderation-worker";
 import { evaluatePublicationSlot, reservePublicationSlot } from "@/lib/publishing/slot-manager";
 import { generateAndPersistPublicationAssets } from "@/lib/rendering/publication-asset-generator";
+import { resolveStorageLocation } from "@/lib/storage/media-resolver";
 
 /**
  * Checks if real Supabase credentials are configured in the environment.
@@ -345,20 +346,13 @@ export async function getAdminSubmissions(params: {
     }
 
     const resolveSignedPreview = async (storagePath: string): Promise<string | undefined> => {
-      let bucket = "bobfess-images";
-      let objectPath = storagePath;
-      if (storagePath.startsWith("bobfess-videos/")) {
-        bucket = "bobfess-videos";
-        objectPath = storagePath.replace("bobfess-videos/", "");
-      } else if (storagePath.startsWith("bobfess-images/")) {
-        bucket = "bobfess-images";
-        objectPath = storagePath.replace("bobfess-images/", "");
-      } else if (storagePath.startsWith("bobfess-attachments/")) {
-        bucket = "bobfess-attachments";
-        objectPath = storagePath.replace("bobfess-attachments/", "");
+      try {
+        const { bucket, objectPath } = resolveStorageLocation(storagePath);
+        const { data: signed } = await supabase.storage.from(bucket).createSignedUrl(objectPath, 900);
+        return signed?.signedUrl;
+      } catch {
+        return undefined;
       }
-      const { data: signed } = await supabase.storage.from(bucket).createSignedUrl(objectPath, 900);
-      return signed?.signedUrl;
     };
 
     const mappedSubmissions = await Promise.all(
@@ -642,19 +636,14 @@ export async function getAdminMediaSignedUrl(storagePath: string): Promise<{ sig
     return { error: "Forbidden. Admin role required." };
   }
 
-  // Determine bucket and object path
-  let bucket = "bobfess-images";
-  let objectPath = storagePath;
-
-  if (storagePath.startsWith("bobfess-videos/")) {
-    bucket = "bobfess-videos";
-    objectPath = storagePath.replace("bobfess-videos/", "");
-  } else if (storagePath.startsWith("bobfess-images/")) {
-    bucket = "bobfess-images";
-    objectPath = storagePath.replace("bobfess-images/", "");
-  } else if (storagePath.startsWith("bobfess-attachments/")) {
-    bucket = "bobfess-attachments";
-    objectPath = storagePath.replace("bobfess-attachments/", "");
+  let bucket: string;
+  let objectPath: string;
+  try {
+    const resolved = resolveStorageLocation(storagePath);
+    bucket = resolved.bucket;
+    objectPath = resolved.objectPath;
+  } catch {
+    return { error: "Invalid media storage path." };
   }
 
   // Generate 15-minute signed preview URL

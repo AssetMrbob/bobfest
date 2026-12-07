@@ -360,6 +360,7 @@ export async function renderFeedSlideJpeg(options: RenderSlideOptions): Promise<
   buffer: Buffer;
   fits: boolean;
   overflowReason?: string;
+  photoComposited: boolean;
 }> {
   const { message, recipient, publicCode, slideOrder, template } = options;
   const { width, height } = template.dimensions;
@@ -386,6 +387,7 @@ export async function renderFeedSlideJpeg(options: RenderSlideOptions): Promise<
   // 2. User attachment (photoBuffer inside media_box)
   const photoBuf = options.photoBuffer;
   const mediaBox = template.layout_config.media_box;
+  let photoComposited = false;
   if (photoBuf && mediaBox && mediaBox.visible !== false) {
     const fitMode = mediaBox.fitMode || "cover";
     const resizedPhoto = await sharp(photoBuf)
@@ -397,6 +399,7 @@ export async function renderFeedSlideJpeg(options: RenderSlideOptions): Promise<
       left: Math.round(mediaBox.x),
       top: Math.round(mediaBox.y),
     });
+    photoComposited = true;
   }
 
   // 3. Optional transparent foreground overlay
@@ -442,6 +445,7 @@ export async function renderFeedSlideJpeg(options: RenderSlideOptions): Promise<
     buffer,
     fits: textRes.fits,
     overflowReason: textRes.overflowReason,
+    photoComposited,
   };
 }
 

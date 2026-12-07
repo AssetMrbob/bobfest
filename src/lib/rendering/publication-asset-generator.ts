@@ -1,6 +1,9 @@
 import "server-only";
 
+import { createHash } from "crypto";
+import sharp from "sharp";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { downloadAndValidateSlideImage } from "@/lib/storage/media-resolver";
 import { CustomTemplate } from "@/lib/types/template";
 import {
   renderFeedSlideJpeg,
@@ -93,41 +96,71 @@ export async function generateAndPersistPublicationAssets(params: {
   }
 
   // 3. Prepare slides ordered
-  const rawSlides =
-    sub.submission_slides && sub.submission_slides.length > 0
-      ? sub.submission_slides.sort((a, b) => a.slide_order - b.slide_order)
-      : [{ id: "legacy-slide-1", slide_order: 1, message: sub.message }];
+  const hasExplicitSlides = Boolean(sub.submission_slides && sub.submission_slides.length > 0);
+  const rawSlides = hasExplicitSlides
+    ? [...sub.submission_slides].sort((a, b) => a.slide_order - b.slide_order)
+    : [{ id: "legacy-slide-1", slide_order: 1, message: sub.message }];
 
   const slides = rawSlides.slice(0, 2); // Max 2 slides
-  const mediaList = sub.media_assets || [];
+  const mediaList = (sub.media_assets || []).filter((m) => m.status !== "deleted");
 
   const feedAssetPaths: string[] = [];
   const feedBuffers: Buffer[] = [];
+  let slide1HadPhoto = false;
+  let slide1PhotoComposited = false;
   let pinnedTemplateId: string | undefined;
 
-  // 4. Render each slide
+  // 4. Render each slide (Fail-closed for any photo download, decode, or composition failure)
   for (const s of slides) {
-    // Resolve slide media attachment: match by slide_id if present, or fallback to first media on slide 1
-    const slideMedia = mediaList.find((m) => m.slide_id === s.id) || (s.slide_order === 1 ? mediaList[0] : undefined);
+    // Strict slide media resolution:
+    // - Match explicitly by slide_id === s.id
+    // - Only allow legacy fallback when media genuinely has no slide_id and assignment is unambiguous
+    const explicitMatch = hasExplicitSlides
+      ? mediaList.find((m) => m.slide_id === s.id)
+      : undefined;
+    const legacyUnassigned = mediaList.filter((m) => !m.slide_id);
+    const legacyFallback =
+      !explicitMatch &&
+      s.slide_order === 1 &&
+      slides.length === 1 &&
+      legacyUnassigned.length === 1
+        ? legacyUnassigned[0]
+        : undefined;
+
+    const slideMedia = explicitMatch || legacyFallback;
     const hasPhoto = !!slideMedia && slideMedia.mime_type.startsWith("image/");
 
     let photoBuffer: Buffer | undefined;
     if (hasPhoto && slideMedia?.storage_path) {
-      // Try bobfess-media first, then bobfess-images
-      for (const bucket of ["bobfess-media", "bobfess-images"]) {
-        const { data: mediaData } = await adminClient.storage
-          .from(bucket)
-          .download(slideMedia.storage_path);
-        if (mediaData) {
-          photoBuffer = Buffer.from(await mediaData.arrayBuffer());
-          break;
-        }
+      const imgValidation = await downloadAndValidateSlideImage(adminClient, {
+        storagePath: slideMedia.storage_path,
+        mimeType: slideMedia.mime_type,
+        expectedSubmissionId: sub.id,
+        assetSubmissionId: slideMedia.submission_id,
+      });
+
+      if (!imgValidation.success || !imgValidation.buffer) {
+        return {
+          success: false,
+          validationError: `Slide ${s.slide_order} photo failed validation (${imgValidation.error || "unreadable media"}). Publication held for admin review.`,
+        };
       }
+      photoBuffer = imgValidation.buffer;
     }
 
     // Select active template matching slide attachment category
     const chosenTemplate = overrideTemplate || (hasPhoto ? photoTemplate : textTemplate);
     pinnedTemplateId = chosenTemplate.id;
+
+    if (hasPhoto) {
+      const mBox = chosenTemplate.layout_config.media_box;
+      if (!mBox || mBox.visible === false || mBox.width <= 0 || mBox.height <= 0) {
+        return {
+          success: false,
+          validationError: `Slide ${s.slide_order} requires a visible media_box in Photo Feed template. Publication held for admin review.`,
+        };
+      }
+    }
 
     const renderRes = await renderFeedSlideJpeg({
       message: s.message,
@@ -142,12 +175,26 @@ export async function generateAndPersistPublicationAssets(params: {
       publicationTimestamp: resolvedTimestamp,
     });
 
+    if (hasPhoto && !renderRes.photoComposited) {
+      return {
+        success: false,
+        validationError: `Slide ${s.slide_order} photo composition failed. Publication held for admin review.`,
+      };
+    }
+
+    if (s.slide_order === 1) {
+      slide1HadPhoto = hasPhoto;
+      slide1PhotoComposited = renderRes.photoComposited;
+    }
+
     if (!renderRes.fits) {
       return {
         success: false,
         validationError: `Slide ${s.slide_order} overflow: ${renderRes.overflowReason}. Publication held for admin review.`,
       };
     }
+
+    const expectedSha256 = createHash("sha256").update(renderRes.buffer).digest("hex");
 
     // Upload to bobfess-published storage bucket
     const feedPath = `posts/${sub.public_code}_slide_${s.slide_order}_${Date.now()}.jpg`;
@@ -165,15 +212,35 @@ export async function generateAndPersistPublicationAssets(params: {
       };
     }
 
-    // Verify successful upload
-    const { data: verifyList } = await adminClient.storage
+    // Download & verify persisted asset integrity (checksum + exact dimensions)
+    const { data: verifyBlob, error: verifyDlErr } = await adminClient.storage
       .from("bobfess-published")
-      .list("posts", { search: feedPath.replace("posts/", "") });
+      .download(feedPath);
 
-    if (!verifyList || verifyList.length === 0) {
+    if (verifyDlErr || !verifyBlob) {
       return {
         success: false,
-        error: `Verification failed for uploaded slide asset ${feedPath}. Storage write unconfirmed.`,
+        error: `Verification failed for uploaded slide asset ${feedPath}: ${verifyDlErr?.message || "missing"}`,
+      };
+    }
+
+    const persistedBuf = Buffer.from(await verifyBlob.arrayBuffer());
+    const persistedSha256 = createHash("sha256").update(persistedBuf).digest("hex");
+    if (persistedSha256 !== expectedSha256) {
+      return {
+        success: false,
+        error: `Checksum mismatch for persisted slide asset ${feedPath}.`,
+      };
+    }
+
+    const persistedMeta = await sharp(persistedBuf).metadata();
+    if (
+      persistedMeta.width !== chosenTemplate.dimensions.width ||
+      persistedMeta.height !== chosenTemplate.dimensions.height
+    ) {
+      return {
+        success: false,
+        error: `Dimension mismatch for persisted slide asset ${feedPath} (${persistedMeta.width}x${persistedMeta.height}).`,
       };
     }
 
@@ -181,9 +248,16 @@ export async function generateAndPersistPublicationAssets(params: {
     feedBuffers.push(renderRes.buffer);
   }
 
-  // 5. Render Companion Story from Slide 1
+  // 5. Render Companion Story from Slide 1 (never from an invalid or incomplete Feed asset)
   let storyAssetPath: string | undefined;
   if (feedBuffers.length > 0) {
+    if (slide1HadPhoto && !slide1PhotoComposited) {
+      return {
+        success: false,
+        validationError: "Companion Story cannot be generated from an incomplete Slide 1 Feed asset.",
+      };
+    }
+
     const storyBuffer = await renderCompanionStoryJpeg(
       feedBuffers[0],
       storyTemplate,
@@ -197,6 +271,8 @@ export async function generateAndPersistPublicationAssets(params: {
         slideOrder: slides.length > 1 ? 1 : undefined,
       }
     );
+
+    const storyExpectedSha = createHash("sha256").update(storyBuffer).digest("hex");
     const sPath = `stories/${sub.public_code}_story_${Date.now()}.jpg`;
 
     const { error: sUploadErr } = await adminClient.storage
@@ -206,9 +282,42 @@ export async function generateAndPersistPublicationAssets(params: {
         upsert: false,
       });
 
-    if (!sUploadErr) {
-      storyAssetPath = sPath;
+    if (sUploadErr) {
+      return {
+        success: false,
+        error: `Failed to persist Companion Story to storage: ${sUploadErr.message}`,
+      };
     }
+
+    const { data: verifyStoryBlob, error: verifyStoryErr } = await adminClient.storage
+      .from("bobfess-published")
+      .download(sPath);
+
+    if (verifyStoryErr || !verifyStoryBlob) {
+      return {
+        success: false,
+        error: `Verification failed for uploaded Companion Story ${sPath}.`,
+      };
+    }
+
+    const persistedStoryBuf = Buffer.from(await verifyStoryBlob.arrayBuffer());
+    const storyPersistedSha = createHash("sha256").update(persistedStoryBuf).digest("hex");
+    if (storyPersistedSha !== storyExpectedSha) {
+      return {
+        success: false,
+        error: `Checksum mismatch for persisted Companion Story ${sPath}.`,
+      };
+    }
+
+    const storyMeta = await sharp(persistedStoryBuf).metadata();
+    if (storyMeta.width !== 1080 || storyMeta.height !== 1920) {
+      return {
+        success: false,
+        error: `Companion Story dimension mismatch (${storyMeta.width}x${storyMeta.height}).`,
+      };
+    }
+
+    storyAssetPath = sPath;
   }
 
   // 6. Pin template version snapshot if template is in database
