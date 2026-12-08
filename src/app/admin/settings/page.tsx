@@ -309,7 +309,7 @@ async function SettingsContent() {
           </h2>
         </div>
         <p className="text-xs text-[#52667D]">
-          Live connection statuses, token verification, and channel preferences for Instagram (@bobfess) and Threads (@bobfess).
+          Live connection statuses, token verification, and channel preferences for Instagram (@bob.fess) and Threads (@bob.fess).
         </p>
 
         <SocialIntegrationsClient initialSettings={settings} />

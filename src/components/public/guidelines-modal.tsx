@@ -50,7 +50,7 @@ export function GuidelinesModal({
           <div>
             <h3 className="font-semibold text-[#182637] mb-1">5. Multi-Platform Publishing</h3>
             <p className="text-[#52667D]">
-              Approved submissions may be published publicly to Instagram (@bobfess) and Threads (@bobfess). Curated daily at 12:00, 15:00 & 19:00 WIB.
+              Approved submissions may be published publicly to Instagram (@bob.fess) and Threads (@bob.fess). Curated daily at 12:00, 15:00 & 19:00 WIB.
             </p>
           </div>
         </div>
@@ -81,7 +81,7 @@ export function GuidelinesModal({
         <div>
           <h3 className="font-semibold text-[#182637] mb-1">Takedown & Removal Requests</h3>
           <p className="text-[#52667D]">
-            If you need a submitted or published message reviewed, edited, or removed, contact our administrative team via Instagram DM (@bobfess) quoting your unique reference code.
+            If you need a submitted or published message reviewed, edited, or removed, contact our administrative team via Instagram DM (@bob.fess) quoting your unique reference code.
           </p>
         </div>
         <div className="pt-2 border-t border-white/60 text-[#52667D]">

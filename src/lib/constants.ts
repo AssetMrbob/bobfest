@@ -29,10 +29,10 @@ export const APP_CONFIG = {
   communityPositioning: "An anonymous community platform for Kampung Inggris. Managed by Mr.BOB Kampung Inggris.",
   officialUrl: "https://www.kampunginggrisfess.my.id",
   fallbackUrl: "https://bobfest.vercel.app",
-  instagramHandle: "bobfess",
-  instagramUrl: "https://www.instagram.com/bobfess/",
-  threadsHandle: "bobfess",
-  threadsUrl: "https://www.threads.com/@bobfess",
+  instagramHandle: "bob.fess",
+  instagramUrl: "https://www.instagram.com/bob.fess/",
+  threadsHandle: "bob.fess",
+  threadsUrl: "https://www.threads.com/@bob.fess",
 } as const;
 
 export function getCanonicalAppUrl(): string {

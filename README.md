@@ -2,7 +2,7 @@
 
 > An anonymous community platform for Kampung Inggris students, alumni, visitors, and locals. **"Tell Your Untold Story"**
 > Managed and maintained by Mr.BOB Kampung Inggris.
-> Official Channels: Instagram [@bobfess](https://www.instagram.com/bobfess/) · Threads [@bobfess](https://www.threads.com/@bobfess)
+> Official Channels: Instagram [@bob.fess](https://www.instagram.com/bob.fess/) · Threads [@bob.fess](https://www.threads.com/@bob.fess)
 
 Designed with Swiss minimalism, editorial typography, and high-performance serverless architecture.
 

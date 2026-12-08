@@ -1,5 +1,5 @@
 export const BUILT_IN_DEFAULT_INSTAGRAM_CAPTION =
-  "Ada cerita yang belum sempat kamu sampaikan?\n\nYuk, kirim Fess secara anonim melalui BOBFESS!\n\n#BOBFESS #KampungInggris #Pare";
+  "Ada cerita yang belum sempat kamu sampaikan?\n\nYuk, kirim Fess secara anonim melalui kampunginggrisfess.my.id\n\n#BOBFESS #KampungInggris #Pare";
 
 export const INSTAGRAM_CAPTION_MAX_LENGTH = 2200;
 

@@ -96,7 +96,7 @@ const MODERATION_JSON_SCHEMA = {
 };
 
 const SYSTEM_INSTRUCTION = `
-You are an expert bilingual AI content moderator for "BOBFESS" (@bobfess), an open anonymous community platform for Kampung Inggris students, alumni, visitors, teachers, and local community members across all courses and institutions (managed by Mr.BOB Kampung Inggris).
+You are an expert bilingual AI content moderator for "BOBFESS" (@bob.fess), an open anonymous community platform for Kampung Inggris students, alumni, visitors, teachers, and local community members across all courses and institutions (managed by Mr.BOB Kampung Inggris).
 
 Community Scope & Policy:
 1. Accept confessions, crushes, daily experiences, friendships, community recommendations, and constructive feedback.

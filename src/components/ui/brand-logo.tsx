@@ -8,41 +8,35 @@ interface BrandLogoProps {
 }
 
 /**
- * Renders the official `/public/logo.png` asset cleanly by cropping only its
- * surrounding transparent 2000x2000 canvas padding while preserving the full wordmark.
+ * Renders the official `/public/logo.png` asset with object-fit: contain,
+ * preserving its original aspect ratio and proportional safe padding without cropping.
  */
 export function BrandLogo({
   size = "md",
   align = "left",
   className,
 }: BrandLogoProps) {
-  const containerSizes = {
-    sm: "h-7 w-[142px]",
-    md: "h-8 w-[176px] sm:w-[192px]",
-    lg: "h-10 w-[220px] sm:w-[240px]",
-  };
-
-  const imageSizes = {
-    sm: "w-[156px]",
-    md: "w-[192px] sm:w-[210px]",
-    lg: "w-[240px] sm:w-[260px]",
+  const heightClasses = {
+    sm: "h-7",
+    md: "h-8 sm:h-9",
+    lg: "h-11 sm:h-12",
   };
 
   return (
     <span
       className={cn(
-        "relative inline-flex items-center overflow-hidden shrink-0",
+        "relative inline-flex items-center shrink-0 py-0.5",
         align === "center" ? "justify-center" : "justify-start",
-        containerSizes[size],
+        heightClasses[size],
         className
       )}
     >
       <Image
         src="/logo.png"
         alt="BOBFESS"
-        width={260}
-        height={260}
-        className={cn("h-auto max-w-none shrink-0 object-contain", imageSizes[size])}
+        width={1566}
+        height={513}
+        className="h-full w-auto object-contain"
         priority
       />
     </span>
