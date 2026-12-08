@@ -89,11 +89,11 @@ export async function getAutomationStatusAction(): Promise<AutomationDashboardDa
     .select("id", { count: "exact", head: true })
     .eq("status", "unknown_outcome");
 
-  // 4. Storage ledger
+  // 4. Storage ledger (authoritative ID: global_storage)
   const { data: ledger } = await adminClient
     .from("storage_capacity_ledger")
     .select("*")
-    .eq("id", "global")
+    .eq("id", "global_storage")
     .maybeSingle();
 
   const totalBudget = ledger?.total_budget_bytes || 1_000_000_000;

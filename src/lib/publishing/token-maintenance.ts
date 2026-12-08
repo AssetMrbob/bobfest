@@ -30,16 +30,46 @@ export async function performTokenHealthAndRefresh(): Promise<TokenHealthReport>
 
   let refreshedThreads = false;
 
-  // 1. Instagram Health Check (Unified Login token - non-expiring long-lived page token)
+  const nowIso = new Date().toISOString();
+
+  // 1. Instagram Health Check (always verify via Graph API; do not assume valid because expires_at is NULL)
   const igResult = await verifyInstagramConnection();
+  const igConnected = igResult.status === "connected" || igResult.status === "username_changed";
+  const igPersistedStatus: "connected" | "expired" | "error" = igConnected
+    ? "connected"
+    : igResult.error?.toLowerCase().includes("expired") || igResult.error?.toLowerCase().includes("oauth")
+    ? "expired"
+    : "error";
+
   const igStatus: TokenHealthReport["instagram"] = {
-    status: igResult.status === "connected" ? "connected" : "error",
-    username: igResult.username,
+    status: igPersistedStatus,
+    username: igResult.detectedUsername || igResult.username,
     error: igResult.error,
   };
 
+  try {
+    await adminClient
+      .from("app_credentials")
+      .update({
+        last_status: igPersistedStatus,
+        ...(igStatus.username ? { account_username: igStatus.username } : {}),
+        last_health_check_at: nowIso,
+        sanitized_last_error: igResult.error ? igResult.error.slice(0, 300) : null,
+        updated_at: nowIso,
+      })
+      .eq("id", "instagram_unified");
+  } catch {
+    // Graceful if column/row unavailable
+  }
+
   // 2. Threads Health Check & Refresh with Distributed Lock
   const threadsHealth = await verifyThreadsConnection();
+  const threadsConnected = threadsHealth.status === "connected" || threadsHealth.status === "username_changed";
+  let threadsPersistedStatus: "connected" | "expired" | "error" = threadsConnected
+    ? "connected"
+    : threadsHealth.error?.toLowerCase().includes("expired")
+    ? "expired"
+    : "error";
   let threadsUrgency: TokenHealthReport["threads"]["urgency"] = "healthy";
   let daysRemaining: number | undefined = undefined;
 
@@ -50,8 +80,9 @@ export async function performTokenHealthAndRefresh(): Promise<TokenHealthReport>
     .eq("id", "threads_official")
     .maybeSingle();
 
-  if (cred?.expires_at) {
-    const expiresMs = new Date(cred.expires_at).getTime();
+  let effectiveExpiresAt = cred?.expires_at || null;
+  if (effectiveExpiresAt) {
+    const expiresMs = new Date(effectiveExpiresAt).getTime();
     const nowMs = Date.now();
     const diffDays = Math.floor((expiresMs - nowMs) / (1000 * 60 * 60 * 24));
     daysRemaining = diffDays;
@@ -65,7 +96,7 @@ export async function performTokenHealthAndRefresh(): Promise<TokenHealthReport>
     }
   }
 
-  // Auto-refresh Threads token if <= 30 days remaining or older than 30 days since refresh
+  // Auto-refresh Threads token if <= 30 days remaining
   const shouldRefresh = daysRemaining !== undefined && daysRemaining <= 30;
 
   if (shouldRefresh) {
@@ -77,11 +108,32 @@ export async function performTokenHealthAndRefresh(): Promise<TokenHealthReport>
         if (refreshRes.success) {
           refreshedThreads = true;
           threadsUrgency = "healthy";
+          threadsPersistedStatus = "connected";
+          if (refreshRes.expiresIn) {
+            effectiveExpiresAt = new Date(Date.now() + refreshRes.expiresIn * 1000).toISOString();
+          }
         }
       } finally {
         await DistributedLockManager.releaseLock("lock:token_refresh", workerId, lock.fencingToken);
       }
     }
+  }
+
+  const threadsUsername = threadsHealth.detectedUsername || threadsHealth.username;
+  try {
+    await adminClient
+      .from("app_credentials")
+      .update({
+        last_status: threadsPersistedStatus,
+        ...(threadsUsername ? { account_username: threadsUsername } : {}),
+        ...(effectiveExpiresAt ? { expires_at: effectiveExpiresAt } : {}),
+        last_health_check_at: nowIso,
+        sanitized_last_error: threadsHealth.error ? threadsHealth.error.slice(0, 300) : null,
+        updated_at: nowIso,
+      })
+      .eq("id", "threads_official");
+  } catch {
+    // Graceful if column/row unavailable
   }
 
   // Update scheduler_health record
@@ -105,9 +157,9 @@ export async function performTokenHealthAndRefresh(): Promise<TokenHealthReport>
   return {
     instagram: igStatus,
     threads: {
-      status: threadsHealth.status === "connected" ? "connected" : "error",
-      username: threadsHealth.username,
-      expiresAt: cred?.expires_at || null,
+      status: threadsPersistedStatus,
+      username: threadsUsername,
+      expiresAt: effectiveExpiresAt,
       daysRemaining,
       urgency: threadsUrgency,
       error: threadsHealth.error,

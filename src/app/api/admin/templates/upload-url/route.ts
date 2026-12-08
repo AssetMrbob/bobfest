@@ -120,7 +120,7 @@ export async function POST(request: NextRequest) {
     const { data: ledger } = await adminClient
       .from("storage_capacity_ledger")
       .select("total_budget_bytes, reconciled_stored_bytes, active_reserved_bytes")
-      .eq("id", "global")
+      .eq("id", "global_storage")
       .maybeSingle();
 
     if (ledger) {

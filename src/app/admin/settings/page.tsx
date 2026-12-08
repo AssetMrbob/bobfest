@@ -171,13 +171,12 @@ async function SettingsContent() {
               <Input
                 name="daily_ai_request_budget"
                 type="number"
-                defaultValue={settings.daily_ai_request_budget || 50}
-                min={1}
-                max={500}
+                defaultValue={50}
+                disabled
                 className="h-9 text-xs"
               />
               <span className="text-[11px] text-[#52667D] mt-1 block">
-                Safety ceiling preventing Free Tier quota spikes. Default: 50 requests/day.
+                Enforced server-side ceiling: 50 requests/day (Free Tier quota guard).
               </span>
             </div>
           </div>

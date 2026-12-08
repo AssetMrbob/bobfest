@@ -71,7 +71,9 @@ export async function runBackgroundWorker(
     .eq("id", "global")
     .maybeSingle();
 
-  const isAutomationEnabled = settings?.master_automation_enabled === true;
+  const isMasterAutomationEnabled = settings?.master_automation_enabled === true;
+  const isAutoPublishEnabled = settings?.auto_publish_enabled === true;
+  const isAutomationEnabled = isMasterAutomationEnabled && isAutoPublishEnabled;
   const moderationMode = normalizeModerationMode(settings?.moderation_mode);
   const catchupMinutes = settings?.catchup_window_minutes || 30;
 
@@ -109,31 +111,32 @@ export async function runBackgroundWorker(
     return summary;
   }
 
-  // Independent Storage Maintenance Execution
+  // Independent Storage Maintenance Execution (single authoritative lock inside performStorageMaintenance)
   if (options.triggerSource === "storage_maintenance") {
     if (options.dryRun) {
       summary.durationMs = Date.now() - startTime;
       summary.message = "Dry-run complete (no storage maintenance mutations).";
       return summary;
     }
-    const maintLock = await DistributedLockManager.acquireLock("lock:storage_maintenance", 300, workerId);
-    if (!maintLock.acquired) {
-      summary.status = "locked";
-      summary.message = `Storage maintenance skipped: another worker (${maintLock.ownerId}) holds the active lease.`;
-      summary.durationMs = Date.now() - startTime;
-      return summary;
-    }
     try {
-      await performStorageMaintenance();
-      summary.actionsTaken.storageMaintenanceRun = true;
-      summary.message = "Storage maintenance executed independently.";
+      const maintReport = await performStorageMaintenance();
+      if (maintReport.skippedDueToLock) {
+        summary.status = "locked";
+        summary.actionsTaken.storageMaintenanceRun = false;
+        summary.message = "Storage maintenance skipped: another worker holds the active lock:storage_maintenance lease.";
+      } else {
+        summary.actionsTaken.storageMaintenanceRun = true;
+        summary.message = `Storage maintenance executed independently (reconciled ${maintReport.reconciledStoredBytes} bytes, status: ${maintReport.status}).`;
+      }
     } catch (maintErr) {
       summary.status = "error";
+      summary.actionsTaken.storageMaintenanceRun = false;
       summary.message = `Storage maintenance error: ${(maintErr as Error).message}`;
     } finally {
       summary.durationMs = Date.now() - startTime;
-      await updateSchedulerHeartbeat(adminClient, summary);
-      await DistributedLockManager.releaseLock("lock:storage_maintenance", workerId, maintLock.fencingToken);
+      if (summary.status !== "locked") {
+        await updateSchedulerHeartbeat(adminClient, summary);
+      }
     }
     return summary;
   }
@@ -198,10 +201,12 @@ export async function runBackgroundWorker(
     return summary;
   }
 
-  // Master automation gate: No force-run option may bypass master_automation_enabled
+  // Master automation & auto-publish gate: No force-run option may bypass either gate
   if (!isAutomationEnabled) {
     summary.status = "skipped_disabled";
-    summary.message = "Automation is currently disabled in admin settings. No publishing performed.";
+    summary.message = !isMasterAutomationEnabled
+      ? "Master automation is currently disabled in admin settings. No publishing performed."
+      : "Auto-publishing is currently disabled in admin settings (auto_publish_enabled=false). No publishing performed.";
 
     // Still perform safe stale job recovery
     const staleRep = await recoverStaleJobs();
@@ -232,8 +237,8 @@ export async function runBackgroundWorker(
     // Daily Storage Maintenance (runs if WIB hour is 03 or if explicitly triggered via manual)
     const jakartaHours = new Date(Date.now() + 7 * 60 * 60 * 1000).getUTCHours();
     if (options.triggerSource === "manual" && jakartaHours === 3) {
-      await performStorageMaintenance();
-      summary.actionsTaken.storageMaintenanceRun = true;
+      const maintReport = await performStorageMaintenance();
+      summary.actionsTaken.storageMaintenanceRun = !maintReport.skippedDueToLock;
     }
 
     // Daily Token Health (runs if WIB hour is 04 or if explicitly triggered via manual)

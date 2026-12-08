@@ -38,29 +38,32 @@ export async function performStorageMaintenance(): Promise<StorageMaintenanceRep
     // 1. Reconcile storage ledger across buckets
     const totalStoredBytes = await reconcileBucketStorage(adminClient);
 
-    // 2. Query ledger to check percentage
+    // 2. Query ledger to check percentage (authoritative ID: global_storage)
     const { data: ledger } = await adminClient
       .from("storage_capacity_ledger")
       .select("*")
-      .eq("id", "global")
+      .eq("id", "global_storage")
       .maybeSingle();
 
     const budgetBytes = ledger?.total_budget_bytes || 1_000_000_000;
     const reservedBytes = ledger?.active_reserved_bytes || 0;
-    const usedBytes = totalStoredBytes + reservedBytes;
-    const usedPercent = (usedBytes / budgetBytes) * 100;
+    let effectiveStoredBytes = totalStoredBytes;
+    let usedBytes = effectiveStoredBytes + reservedBytes;
+    let usedPercent = (usedBytes / budgetBytes) * 100;
 
     let cleanedCount = 0;
     let freedBytes = 0;
 
-    // 3. If used >= 85%, run FIFO cleanup
+    // 3. Only if used >= 85% cleanup target, run FIFO cleanup
     if (usedPercent >= 85) {
       const cleanupRes = await runFifoStorageCleanup(adminClient);
       cleanedCount = cleanupRes.deletedCount;
       freedBytes = cleanupRes.freedBytes;
 
       // Reconcile again after deletion
-      await reconcileBucketStorage(adminClient);
+      effectiveStoredBytes = await reconcileBucketStorage(adminClient);
+      usedBytes = effectiveStoredBytes + reservedBytes;
+      usedPercent = (usedBytes / budgetBytes) * 100;
     }
 
     let status: StorageMaintenanceReport["status"] = "ok";
@@ -84,7 +87,7 @@ export async function performStorageMaintenance(): Promise<StorageMaintenanceRep
     }
 
     return {
-      reconciledStoredBytes: totalStoredBytes,
+      reconciledStoredBytes: effectiveStoredBytes,
       totalBudgetBytes: budgetBytes,
       usedPercentage: Number(usedPercent.toFixed(2)),
       cleanedFilesCount: cleanedCount,

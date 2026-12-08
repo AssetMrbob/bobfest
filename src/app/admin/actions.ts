@@ -585,8 +585,6 @@ export async function saveAppSettings(formData: FormData) {
   const acceptSubmissions = formData.get("accept_submissions") === "true";
   const autoPublishEnabled = formData.get("auto_publish_enabled") === "true";
   const moderationMode = normalizeModerationMode(formData.get("moderation_mode")?.toString());
-  const dailyBudgetStr = formData.get("daily_ai_request_budget")?.toString() || "50";
-  const dailyBudget = Math.max(1, parseInt(dailyBudgetStr, 10) || 50);
 
   const supabase = createAdminSupabaseClient();
   const { error } = await supabase
@@ -595,7 +593,6 @@ export async function saveAppSettings(formData: FormData) {
       accept_submissions: acceptSubmissions,
       auto_publish_enabled: autoPublishEnabled,
       moderation_mode: moderationMode,
-      daily_ai_request_budget: dailyBudget,
     })
     .eq("id", "global");
 
