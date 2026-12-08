@@ -134,6 +134,7 @@ async function main() {
     slides: [{ slide_order: 1, message: "Halo warga Pare!" }],
   });
   assert.equal(threadsOnly.rootPost.text, "Halo warga Pare!");
+  assert.ok(!threadsOnly.rootPost.text.includes("#BOBFESS"));
   assert.ok(!threadsOnly.rootPost.text.includes("#KampungInggrisFess"));
   console.log("[PASS] 7D: Caption priority, whitespace handling, built-in fallback & Threads isolation verified");
 

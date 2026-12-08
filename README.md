@@ -1,8 +1,8 @@
-# Kampung Inggris Fess
+# BOBFESS
 
-> An anonymous community platform for Kampung Inggris students, alumni, visitors, and locals. **"Tell ur untold story!"**
+> An anonymous community platform for Kampung Inggris students, alumni, visitors, and locals. **"Tell Your Untold Story"**
 > Managed and maintained by Mr.BOB Kampung Inggris.
-> Official Channels: Instagram [@kampunginggrisfess](https://www.instagram.com/kampunginggrisfess/) · Threads [@kampunginggrisfess](https://www.threads.com/@kampunginggrisfess)
+> Official Channels: Instagram [@bobfess](https://www.instagram.com/bobfess/) · Threads [@bobfess](https://www.threads.com/@bobfess)
 
 Designed with Swiss minimalism, editorial typography, and high-performance serverless architecture.
 

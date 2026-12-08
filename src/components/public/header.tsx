@@ -19,7 +19,7 @@ export function Header() {
             href={APP_CONFIG.instagramUrl}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="Instagram Kampung Inggris Fess"
+            aria-label="Instagram BOBFESS"
             title="Instagram"
             className="w-10 h-10 inline-flex items-center justify-center rounded-full bg-white/65 hover:bg-white/95 text-[#2563EB] border border-[#6482A0]/25 shadow-[inset_0_1px_1px_rgba(255,255,255,0.95),0_4px_10px_rgba(30,80,130,0.08)] transition-colors"
           >
@@ -29,7 +29,7 @@ export function Header() {
             href={APP_CONFIG.threadsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="Threads Kampung Inggris Fess"
+            aria-label="Threads BOBFESS"
             title="Threads"
             className="w-10 h-10 inline-flex items-center justify-center rounded-full bg-white/65 hover:bg-white/95 text-[#182637] border border-[#6482A0]/25 shadow-[inset_0_1px_1px_rgba(255,255,255,0.95),0_4px_10px_rgba(30,80,130,0.08)] transition-colors"
           >

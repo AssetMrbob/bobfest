@@ -3,7 +3,7 @@
  * 
  * Formatting Correction Rules:
  * 1. Remove all automatically generated labels:
- *    - [Kampung Inggris Fess] branding labels
+ *    - [BOBFESS] / [Kampung Inggris Fess] branding labels
  *    - Slide 1 labels (e.g. "Slide 1:", "[Slide 1]", "(Slide 1)")
  *    - Slide 2 labels (e.g. "Slide 2:", "[Slide 2]", "(Slide 2)")
  *    - Slide numbering and continuation labels (e.g. "(1/2)", "2/2:", "(Cont.)", "(bersambung)", "(Lanjutan)")
@@ -58,7 +58,12 @@ export function cleanThreadsMessage(rawText: string): string {
   while (cleaned !== prev) {
     prev = cleaned;
 
-    // 1. Remove [Kampung Inggris Fess] branding labels (at beginning, end, or standalone)
+    // 1. Remove [BOBFESS] and legacy [Kampung Inggris Fess] branding labels (at beginning, end, or standalone)
+    cleaned = cleaned.replace(/^\s*\[\s*BOBFESS\s*\]\s*[:\-\—\.]*\s*/i, "");
+    cleaned = cleaned.replace(/^\s*BOBFESS\s*[:\-\—]\s*/i, "");
+    cleaned = cleaned.replace(/\s*\[\s*BOBFESS\s*\]\s*$/i, "");
+    cleaned = cleaned.replace(/^\s*#BOBFESS\b\s*/i, "");
+    cleaned = cleaned.replace(/\s*#BOBFESS\b\s*$/i, "");
     cleaned = cleaned.replace(/^\s*\[\s*Kampung\s+Inggris\s+Fess\s*\]\s*[:\-\—\.]*\s*/i, "");
     cleaned = cleaned.replace(/^\s*Kampung\s+Inggris\s+Fess\s*[:\-\—]\s*/i, "");
     cleaned = cleaned.replace(/\s*\[\s*Kampung\s+Inggris\s+Fess\s*\]\s*$/i, "");
@@ -139,7 +144,12 @@ export function formatThreadsPayload(
 
   // 2. Administrator-configured optional additions (preserved if explicitly enabled)
   // Clean, natural text by default: no automatic prefix, suffix, refTag, or CTAs.
-  const prefix = (settings?.threadsPrefix && settings.threadsPrefix.trim() !== "" && !settings.threadsPrefix.includes("Kampung Inggris Fess"))
+  const prefix = (
+    settings?.threadsPrefix &&
+    settings.threadsPrefix.trim() !== "" &&
+    !settings.threadsPrefix.includes("Kampung Inggris Fess") &&
+    !settings.threadsPrefix.includes("BOBFESS")
+  )
     ? `${settings.threadsPrefix.trim()}\n\n`
     : "";
 

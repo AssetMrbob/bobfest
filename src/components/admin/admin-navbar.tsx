@@ -37,7 +37,7 @@ export function AdminNavbar() {
             </button>
 
             <div className="flex items-center gap-1.5 text-xs font-medium">
-              <span className="text-[#52667D] hidden sm:inline">Kampung Inggris Fess</span>
+              <span className="text-[#52667D] hidden sm:inline">BOBFESS</span>
               <span className="text-[#52667D]/50 hidden sm:inline">/</span>
               <span className="text-[#182637] font-bold">{currentLabel}</span>
             </div>

@@ -155,6 +155,7 @@ async function runTests() {
     assert(singlePayload.slideCount === 1, "Single-slide has slideCount = 1");
     assert(singlePayload.replyPost === null, "Single-slide has no reply post");
     assert(singlePayload.rootPost.text === singleMsg, "Single-slide publishes original approved message directly verbatim");
+    assert(!singlePayload.rootPost.text.includes("[BOBFESS]"), "Single-slide root text contains no [BOBFESS] label");
     assert(!singlePayload.rootPost.text.includes("[Kampung Inggris Fess]"), "Single-slide root text contains no [Kampung Inggris Fess] label");
     assert(!singlePayload.rootPost.text.includes("Slide 1"), "Single-slide root text contains no 'Slide 1' label");
     assert(!singlePayload.rootPost.text.includes("#KI-TEST01"), "Single-slide default text contains no tracking code");

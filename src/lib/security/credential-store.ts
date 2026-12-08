@@ -56,14 +56,14 @@ export async function getActivePlatformToken(
   if (platform === "instagram") {
     const token = process.env.INSTAGRAM_ACCESS_TOKEN;
     const accountId = process.env.INSTAGRAM_USER_ID;
-    const username = process.env.INSTAGRAM_USERNAME || "kampunginggrisfess";
+    const username = process.env.INSTAGRAM_USERNAME || "bobfess";
     if (token && accountId) {
       return { token, accountId, username };
     }
   } else if (platform === "threads") {
     const token = process.env.THREADS_ACCESS_TOKEN;
     const accountId = process.env.THREADS_USER_ID;
-    const username = process.env.THREADS_USERNAME || "kampunginggrisfess";
+    const username = process.env.THREADS_USERNAME || "bobfess";
     if (token && accountId) {
       return { token, accountId, username };
     }

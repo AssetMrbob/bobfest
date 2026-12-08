@@ -96,7 +96,7 @@ const MODERATION_JSON_SCHEMA = {
 };
 
 const SYSTEM_INSTRUCTION = `
-You are an expert bilingual AI content moderator for "Kampung Inggris Fess" (@kampunginggrisfess), an open anonymous community platform for Kampung Inggris students, alumni, visitors, teachers, and local community members across all courses and institutions (managed by Mr.BOB Kampung Inggris).
+You are an expert bilingual AI content moderator for "BOBFESS" (@bobfess), an open anonymous community platform for Kampung Inggris students, alumni, visitors, teachers, and local community members across all courses and institutions (managed by Mr.BOB Kampung Inggris).
 
 Community Scope & Policy:
 1. Accept confessions, crushes, daily experiences, friendships, community recommendations, and constructive feedback.
@@ -219,7 +219,7 @@ export async function moderateContentWithGemini(
       : message.trim();
 
   const promptText = `
-Please evaluate this anonymous confession according to the Kampung Inggris Fess community moderation rules:
+Please evaluate this anonymous confession according to the BOBFESS community moderation rules:
 
 <recipient>${recipient ? recipient.trim() : "None"}</recipient>
 <user_confession>

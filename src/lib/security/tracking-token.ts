@@ -51,7 +51,7 @@ export const TRACKING_STATUS_CONFIG: Record<FessTrackingStatus, TrackingStatusDe
     status: "published",
     badgeLabel: "Sudah tayang",
     headline: "Fess kamu sudah tayang!",
-    description: "Cerita kamu sudah terbit di media sosial Kampung Inggris Fess.",
+    description: "Cerita kamu sudah terbit di media sosial BOBFESS.",
     stepIndex: 4,
   },
   rejected: {

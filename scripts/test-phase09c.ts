@@ -377,7 +377,7 @@ async function runPhase09CTests() {
 
     // Test Slide 1 Rendering
     const slide1Result = await renderFeedSlideJpeg({
-      message: "Halo semuanya, ini cerita slide pertama saya di Kampung Inggris Fess.",
+      message: "Halo semuanya, ini cerita slide pertama saya di BOBFESS.",
       recipient: "Anak English Camp 2026",
       publicCode: "BOB-TEST01",
       slideOrder: 1,

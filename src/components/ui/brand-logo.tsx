@@ -39,7 +39,7 @@ export function BrandLogo({
     >
       <Image
         src="/logo.png"
-        alt="Kampung Inggris Fess"
+        alt="BOBFESS"
         width={260}
         height={260}
         className={cn("h-auto max-w-none shrink-0 object-contain", imageSizes[size])}

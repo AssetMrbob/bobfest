@@ -18,24 +18,32 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL(getCanonicalAppUrl()),
-  title: "Kampung Inggris Fess",
-  description: "Cerita apa yang belum sempat kamu sampaikan? Kirim cerita anonim seputar Kampung Inggris.",
+  title: "BOBFESS — Tell Your Untold Story",
+  description: "BOBFESS adalah ruang berbagi cerita, pengalaman, dan pesan anonim untuk komunitas Kampung Inggris.",
+  applicationName: "BOBFESS",
   icons: {
     icon: [{ url: "/favicon.png", type: "image/png" }],
     shortcut: "/favicon.png",
     apple: "/favicon.png",
   },
   openGraph: {
-    title: "Kampung Inggris Fess",
-    description: "Cerita apa yang belum sempat kamu sampaikan? Kirim cerita anonim seputar Kampung Inggris.",
+    title: "BOBFESS — Tell Your Untold Story",
+    description: "BOBFESS adalah ruang berbagi cerita, pengalaman, dan pesan anonim untuk komunitas Kampung Inggris.",
     url: "/",
-    siteName: "Kampung Inggris Fess",
+    siteName: "BOBFESS",
     type: "website",
+    images: [{ url: "/logo.png", alt: "BOBFESS" }],
+  },
+  twitter: {
+    card: "summary",
+    title: "BOBFESS — Tell Your Untold Story",
+    description: "BOBFESS adalah ruang berbagi cerita, pengalaman, dan pesan anonim untuk komunitas Kampung Inggris.",
+    images: ["/logo.png"],
   },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Kampung Inggris Fess",
+    title: "BOBFESS",
   },
 };
 

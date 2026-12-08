@@ -81,18 +81,18 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
 
   // Dynamic Brand Settings state
   const [brandSettings, setBrandSettings] = React.useState<BrandSettings>({
-    brand_name: "Kampung Inggris Fess",
-    short_brand_name: "KIFess",
-    tagline: "Tell ur untold story!",
-    logo_url: "",
-    favicon_url: "/favicon.ico",
-    instagram_username: "kampunginggrisfess",
-    instagram_url: "https://www.instagram.com/kampunginggrisfess/",
-    threads_username: "kampunginggrisfess",
-    threads_url: "https://www.threads.com/@kampunginggrisfess",
+    brand_name: "BOBFESS",
+    short_brand_name: "BOBFESS",
+    tagline: "Tell Your Untold Story",
+    logo_url: "/logo.png",
+    favicon_url: "/favicon.png",
+    instagram_username: "bobfess",
+    instagram_url: "https://www.instagram.com/bobfess/",
+    threads_username: "bobfess",
+    threads_url: "https://www.threads.com/@bobfess",
     managed_by: "Mr.BOB Kampung Inggris",
-    footer_text: "An anonymous community platform for Kampung Inggris students, alumni, visitors, and locals. Managed by Mr.BOB Kampung Inggris.",
-    default_caption: "Ada cerita yang belum sempat kamu sampaikan?\n\nYuk, kirim Fess secara anonim melalui kampunginggrisfess.my.id\n\n#KampungInggrisFess #KampungInggris #Pare",
+    footer_text: "BOBFESS adalah ruang berbagi cerita, pengalaman, dan pesan anonim untuk komunitas Kampung Inggris.",
+    default_caption: "Ada cerita yang belum sempat kamu sampaikan?\n\nYuk, kirim Fess secara anonim melalui BOBFESS!\n\n#BOBFESS #KampungInggris #Pare",
   });
 
   React.useEffect(() => {
@@ -236,7 +236,7 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
           <div className="space-y-2 text-xs">
             <div className="flex justify-between py-1 border-b border-[#F5F5F5]">
               <span className="text-[#52667D]">Target Username:</span>
-              <span className="font-semibold text-[#182637]">@{brandSettings.instagram_username || "kampunginggrisfess"}</span>
+              <span className="font-semibold text-[#182637]">@{brandSettings.instagram_username || "bobfess"}</span>
             </div>
             <div className="flex justify-between py-1 border-b border-[#F5F5F5]">
               <span className="text-[#52667D]">Account ID:</span>
@@ -318,7 +318,7 @@ export function SocialIntegrationsClient({ initialSettings }: SocialIntegrations
           <div className="space-y-2 text-xs">
             <div className="flex justify-between py-1 border-b border-[#F5F5F5]">
               <span className="text-[#52667D]">Target Username:</span>
-              <span className="font-semibold text-[#182637]">@{brandSettings.threads_username || "kampunginggrisfess"}</span>
+              <span className="font-semibold text-[#182637]">@{brandSettings.threads_username || "bobfess"}</span>
             </div>
             <div className="flex justify-between py-1 border-b border-[#F5F5F5]">
               <span className="text-[#52667D]">User ID:</span>

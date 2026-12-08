@@ -20,13 +20,13 @@ export function GuidelinesModal({
         isOpen={isOpen}
         onClose={onClose}
         title="Community Guidelines"
-        description="Editorial, safety, and publishing rules for Kampung Inggris Fess."
+        description="Editorial, safety, and publishing rules for BOBFESS."
       >
         <div className="space-y-4 text-xs text-[#182637] leading-relaxed">
           <div>
             <h3 className="font-semibold text-[#182637] mb-1">1. Community Scope</h3>
             <p className="text-[#52667D]">
-              Kampung Inggris Fess is an open anonymous community platform for all students, alumni, visitors, teachers, and locals across all Kampung Inggris courses and institutions. Content includes confessions, crushes, daily life, recommendations, learning experiences, discussions, and constructive feedback.
+              BOBFESS is an open anonymous community platform for all students, alumni, visitors, teachers, and locals across all Kampung Inggris courses and institutions. Content includes confessions, crushes, daily life, recommendations, learning experiences, discussions, and constructive feedback.
             </p>
           </div>
           <div>
@@ -50,7 +50,7 @@ export function GuidelinesModal({
           <div>
             <h3 className="font-semibold text-[#182637] mb-1">5. Multi-Platform Publishing</h3>
             <p className="text-[#52667D]">
-              Approved submissions may be published publicly to Instagram (@kampunginggrisfess) and Threads (@kampunginggrisfess). Curated daily at 12:00, 15:00 & 19:00 WIB.
+              Approved submissions may be published publicly to Instagram (@bobfess) and Threads (@bobfess). Curated daily at 12:00, 15:00 & 19:00 WIB.
             </p>
           </div>
         </div>
@@ -63,7 +63,7 @@ export function GuidelinesModal({
       isOpen={isOpen}
       onClose={onClose}
       title="Privacy Policy"
-      description="How your data is handled on Kampung Inggris Fess."
+      description="How your data is handled on BOBFESS."
     >
       <div className="space-y-4 text-xs text-[#182637] leading-relaxed">
         <div>
@@ -81,7 +81,7 @@ export function GuidelinesModal({
         <div>
           <h3 className="font-semibold text-[#182637] mb-1">Takedown & Removal Requests</h3>
           <p className="text-[#52667D]">
-            If you need a submitted or published message reviewed, edited, or removed, contact our administrative team via Instagram DM (@kampunginggrisfess) quoting your unique reference code.
+            If you need a submitted or published message reviewed, edited, or removed, contact our administrative team via Instagram DM (@bobfess) quoting your unique reference code.
           </p>
         </div>
         <div className="pt-2 border-t border-white/60 text-[#52667D]">

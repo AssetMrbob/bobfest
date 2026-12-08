@@ -23,7 +23,7 @@ function getCurrentWibDateString(): string {
 }
 
 export const metadata: Metadata = {
-  title: "Lacak Status Menfess · Kampung Inggris Fess",
+  title: "Lacak Status Menfess · BOBFESS",
   description: "Pantau status moderasi dan jadwal publikasi cerita kamu secara anonim dan privat.",
   robots: {
     index: false,
@@ -216,7 +216,7 @@ async function TrackingContent({ params }: PageProps) {
     schedule = {
       isConfirmed: true,
       formattedScheduleWIB: formatWibSchedule(reservedSlot.wib_date, reservedSlot.slot_time, currentWibDateStr),
-      explanation: "Slot penayangan telah dikonfirmasi resmi oleh scheduler otomatis Kampung Inggris Fess.",
+      explanation: "Slot penayangan telah dikonfirmasi resmi oleh scheduler otomatis BOBFESS.",
     };
   } else {
     // Estimate
@@ -293,7 +293,7 @@ function TrackingNotFound() {
         </main>
 
         <footer className="glass-pill rounded-3xl px-4 py-3 text-center text-[11px] text-[#52667D]">
-          <p>Kampung Inggris Fess · Managed by Mr.BOB Kampung Inggris</p>
+          <p>BOBFESS · Managed by Mr.BOB Kampung Inggris</p>
         </footer>
       </div>
     </div>
@@ -327,7 +327,7 @@ function TrackingRateLimited({ resetSeconds }: { resetSeconds: number }) {
         </main>
 
         <footer className="glass-pill rounded-3xl px-4 py-3 text-center text-[11px] text-[#52667D]">
-          <p>Kampung Inggris Fess · Managed by Mr.BOB Kampung Inggris</p>
+          <p>BOBFESS · Managed by Mr.BOB Kampung Inggris</p>
         </footer>
       </div>
     </div>

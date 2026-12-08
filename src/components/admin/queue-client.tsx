@@ -240,7 +240,7 @@ export function QueueClient({ initialData }: QueueClientProps) {
                       </span>
                     </div>
                     <p className="text-xs text-[#52667D]">
-                      Targeting: Instagram (@kampunginggrisfess) & Threads (@kampunginggrisfess)
+                      Targeting: Instagram (@bobfess) & Threads (@bobfess)
                     </p>
                   </div>
 

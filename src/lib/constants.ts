@@ -22,17 +22,17 @@ export const DESIGN_TOKENS = {
 } as const;
 
 export const APP_CONFIG = {
-  name: "Kampung Inggris Fess",
-  shortName: "KIFess",
-  tagline: "Tell ur untold story!",
-  description: "Cerita apa yang belum sempat kamu sampaikan? Kirim cerita anonim seputar Kampung Inggris.",
+  name: "BOBFESS",
+  shortName: "BOBFESS",
+  tagline: "Tell Your Untold Story",
+  description: "BOBFESS adalah ruang berbagi cerita, pengalaman, dan pesan anonim untuk komunitas Kampung Inggris.",
   communityPositioning: "An anonymous community platform for Kampung Inggris. Managed by Mr.BOB Kampung Inggris.",
   officialUrl: "https://www.kampunginggrisfess.my.id",
   fallbackUrl: "https://bobfest.vercel.app",
-  instagramHandle: "kampunginggrisfess",
-  instagramUrl: "https://www.instagram.com/kampunginggrisfess/",
-  threadsHandle: "kampunginggrisfess",
-  threadsUrl: "https://www.threads.com/@kampunginggrisfess",
+  instagramHandle: "bobfess",
+  instagramUrl: "https://www.instagram.com/bobfess/",
+  threadsHandle: "bobfess",
+  threadsUrl: "https://www.threads.com/@bobfess",
 } as const;
 
 export function getCanonicalAppUrl(): string {
