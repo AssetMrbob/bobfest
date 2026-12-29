@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Clock, Plus, Play, Eye } from "lucide-react";
+import { Clock, Play, Eye } from "lucide-react";
 import { enqueueSubmission, dequeueSubmission, cancelPublicationBatch } from "@/app/admin/actions";
 import { dryRunPublishBatchAction, getThreadsBatchPreviewAction } from "@/app/admin/social-actions";
 import { formatDateTime } from "@/lib/utils";
@@ -37,25 +37,22 @@ interface QueuedItem {
   public_code: string;
   recipient: string | null;
   message: string;
-  created_at: string;
-  media_assets?: Array<{
-    id: string;
-    mime_type?: string;
-    media_type?: string;
-  }>;
+  prioritized: boolean;
+  hasPhoto: boolean;
+  schedule: string;
 }
 
 interface QueueClientProps {
   initialData: {
     isConfigured: boolean;
     batches: QueueBatch[];
-    queuedSubmissions: QueuedItem[];
-    approvedUnqueued: QueuedItem[];
+    autoPublishOn: boolean;
+    upcoming: QueuedItem[];
   };
 }
 
 export function QueueClient({ initialData }: QueueClientProps) {
-  const { batches, queuedSubmissions, approvedUnqueued } = initialData;
+  const { batches, upcoming, autoPublishOn } = initialData;
   const [isProcessing, setIsProcessing] = React.useState(false);
   const [testingBatchId, setTestingBatchId] = React.useState<string | null>(null);
   const [previewLoadingId, setPreviewLoadingId] = React.useState<string | null>(null);
@@ -149,7 +146,7 @@ export function QueueClient({ initialData }: QueueClientProps) {
         </div>
         <div className="flex items-center gap-2">
           <div className="text-xs font-medium text-[#2563EB] bg-[#EFF6FF] px-2.5 py-1 rounded border border-[#DBEAFE]">
-            {queuedSubmissions.length} fess di antrean
+            {upcoming.length} fess di antrean
           </div>
         </div>
       </div>
@@ -210,14 +207,16 @@ export function QueueClient({ initialData }: QueueClientProps) {
         </div>
       )}
 
+      {!autoPublishOn && (
+        <p className="p-3.5 bg-[#FEFCE8] border border-[#FEF08A] rounded-2xl text-xs text-[#854D0E]">
+          Tayang otomatis sedang mati. Nyalakan di Pengaturan supaya antrean ini jalan.
+        </p>
+      )}
+
       {/* Scheduled Batches Section */}
-      <div className="space-y-4">
-        <h2 className="text-sm font-semibold text-[#182637]">Sudah Dijadwalkan</h2>
-        {batches.length === 0 ? (
-          <div className="p-8 text-center bg-white/60 border border-white/80 rounded-2xl text-xs text-[#52667D]">
-            Belum ada jadwal tayang
-          </div>
-        ) : (
+      {batches.length > 0 && (
+        <div className="space-y-4">
+          <h2 className="text-sm font-semibold text-[#182637]">Sudah Dijadwalkan</h2>
           <div className="space-y-3">
             {batches.map((batch) => {
               const slideCount = batch.feed_asset_paths?.length || batch.publication_items?.length || 1;
@@ -280,74 +279,44 @@ export function QueueClient({ initialData }: QueueClientProps) {
               );
             })}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* Queued Submissions */}
+      {/* Antrean otomatis */}
       <div className="space-y-4 pt-2">
-        <h2 className="text-sm font-semibold text-[#182637]">Menunggu Jadwal</h2>
-        {queuedSubmissions.length === 0 ? (
+        <h2 className="text-sm font-semibold text-[#182637]">Akan Tayang</h2>
+        {upcoming.length === 0 ? (
           <div className="p-6 text-center bg-white/60 border border-white/80 rounded-2xl text-xs text-[#52667D]">
             Antrean kosong
           </div>
         ) : (
-          <div className="space-y-2.5">
-            {queuedSubmissions.map((sub) => (
-              <div key={sub.id} className="p-3.5 glass-panel-strong rounded-3xl flex items-center justify-between gap-3 text-xs">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-mono text-[11px] font-semibold text-[#182637]">{sub.public_code}</span>
-                    {sub.recipient && <span className="text-[#52667D]">Untuk: {sub.recipient}</span>}
-                    {sub.media_assets && sub.media_assets.length > 0 && (
-                      <span className="text-[10px] bg-[#F3F4F6] text-[#4B5563] px-1.5 py-0.5 rounded">
-                        {sub.media_assets[0].mime_type?.startsWith("video") ? "Video" : "Foto"}
-                      </span>
+          <ol className="space-y-2.5">
+            {upcoming.map((sub, index) => (
+              <li key={sub.id} className="p-3.5 glass-panel-strong rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="text-sm font-semibold text-[#182637]">{autoPublishOn ? sub.schedule : `Urutan ${index + 1}`}</p>
+                  <p className="text-xs text-[#182637] break-words">{sub.message}</p>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[11px] text-[#52667D]">{sub.public_code}</span>
+                    {sub.hasPhoto && <span className="text-[10px] bg-[#EEF2FF] text-[#4338CA] px-1.5 py-0.5 rounded">Foto</span>}
+                    {sub.prioritized && (
+                      <span className="text-[10px] bg-[#FFF7ED] text-[#C2410C] px-1.5 py-0.5 rounded">Didahulukan</span>
                     )}
                   </div>
-                  <p className="text-xs text-[#182637] truncate">&ldquo;{sub.message}&rdquo;</p>
                 </div>
-                <button
-                  onClick={() => handleDequeue(sub.id)}
-                  disabled={isProcessing}
-                  className="text-xs text-[#52667D] hover:text-[#DC2626] px-2 py-1 cursor-pointer"
-                >
-                  Keluarkan
-                </button>
-              </div>
+                {(sub.prioritized || index > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => (sub.prioritized ? handleDequeue(sub.id) : handleEnqueue(sub.id))}
+                    disabled={isProcessing}
+                    className="min-h-[44px] sm:min-h-[34px] px-3 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#2563EB] font-semibold hover:bg-[#DBEAFE] active:scale-[.96] transition disabled:opacity-50 cursor-pointer"
+                  >
+                    {sub.prioritized ? "Batal dahulukan" : "Dahulukan"}
+                  </button>
+                )}
+              </li>
             ))}
-          </div>
-        )}
-      </div>
-
-      {/* Approved But Unqueued Submissions */}
-      <div className="space-y-4 pt-2">
-        <h2 className="text-sm font-semibold text-[#182637]">Disetujui, Belum Masuk Antrean</h2>
-        {approvedUnqueued.length === 0 ? (
-          <div className="p-6 text-center bg-white/60 border border-white/80 rounded-2xl text-xs text-[#52667D]">
-            Tidak ada fess yang menunggu dimasukkan
-          </div>
-        ) : (
-          <div className="space-y-2.5">
-            {approvedUnqueued.map((sub) => (
-              <div key={sub.id} className="p-3.5 glass-panel-strong rounded-3xl flex items-center justify-between gap-3 text-xs">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-mono text-[11px] font-semibold text-[#182637]">{sub.public_code}</span>
-                    {sub.recipient && <span className="text-[#52667D]">Untuk: {sub.recipient}</span>}
-                  </div>
-                  <p className="text-xs text-[#182637] truncate">&ldquo;{sub.message}&rdquo;</p>
-                </div>
-                <button
-                  onClick={() => handleEnqueue(sub.id)}
-                  disabled={isProcessing}
-                  className="px-3 py-1 bg-[#2563EB] text-white rounded text-xs font-medium inline-flex items-center gap-1 hover:bg-[#1D4ED8] cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Masukkan</span>
-                </button>
-              </div>
-            ))}
-          </div>
+          </ol>
         )}
       </div>
 

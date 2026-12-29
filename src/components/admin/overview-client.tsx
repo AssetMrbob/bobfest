@@ -116,7 +116,7 @@ export function OverviewClient({ initialMetrics }: OverviewClientProps) {
           status="success"
         />
         <AdminStatCard
-          label="Di antrean"
+          label="Didahulukan"
           value={metrics.queuedMessages}
         />
         <AdminStatCard

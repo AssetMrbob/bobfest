@@ -1,4 +1,5 @@
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { selectNextEligibleSubmission } from "./queue-selector";
 
 export interface EstimatedScheduleResult {
   isConfirmed: boolean;
@@ -139,7 +140,7 @@ export async function estimatePublicationSchedule(
   const currentWibDateStr = new Date(nowUtc.getTime() + jakartaOffsetMs).toISOString().slice(0, 10);
 
   // 1. Fetch active slots from today onwards AND active unreserved queue concurrently
-  const [confirmedSlotRes, activeSlotsRes, activeSubmissionsRes] = await Promise.all([
+  const [confirmedSlotRes, activeSlotsRes, pendingRes, upcoming] = await Promise.all([
     submissionId
       ? adminClient
           .from("publication_slots")
@@ -156,10 +157,11 @@ export async function estimatePublicationSchedule(
     adminClient
       .from("submissions")
       .select("id, status, created_at")
-      .in("status", ["approved", "queued", "pending"])
+      .eq("status", "pending")
       .not("public_code", "ilike", "TEST%")
       .order("created_at", { ascending: true })
       .limit(200),
+    selectNextEligibleSubmission(200),
   ]);
 
   const slot = confirmedSlotRes.data;
@@ -180,22 +182,8 @@ export async function estimatePublicationSchedule(
     slotTime: s.slot_time,
   }));
 
-  const reservedSubmissionIds = new Set<string>();
-  for (const s of activeSlots) {
-    if (s.submission_id) reservedSubmissionIds.add(s.submission_id);
-  }
-
-  const unreservedQueue = (activeSubmissionsRes.data || []).filter(
-    (sub) => !reservedSubmissionIds.has(sub.id)
-  );
-
-  // Split into approved and pending
-  const approvedList = unreservedQueue.filter(
-    (s) => s.status === "approved" || s.status === "queued"
-  );
-  const pendingList = unreservedQueue.filter((s) => s.status === "pending");
-
-  const combinedQueue = [...approvedList, ...pendingList];
+  // Urutannya sama persis dengan yang dipakai saat menayangkan
+  const combinedQueue = [...upcoming.eligibleSubmissions, ...(pendingRes.data || [])];
 
   let queuePosition = combinedQueue.length; // Default to tail of queue
   if (submissionId) {

@@ -14,6 +14,8 @@ import { getAiQuotaUsage, processSubmissionModeration, runPendingModerationWorke
 import { normalizeModerationMode } from "@/lib/gemini/types";
 import { humanizeNote } from "@/lib/gemini/human-note";
 import { evaluatePublicationSlot, reservePublicationSlot } from "@/lib/publishing/slot-manager";
+import { selectNextEligibleSubmission } from "@/lib/publishing/queue-selector";
+import { calculateQueueSlotSchedule } from "@/lib/publishing/queue-estimator";
 import { generateAndPersistPublicationAssets } from "@/lib/rendering/publication-asset-generator";
 import { resolveStorageLocation } from "@/lib/storage/media-resolver";
 
@@ -822,56 +824,51 @@ export async function bulkModerateSubmissions(
  */
 export async function getPublishingQueue() {
   await assertAdminSession();
+  const empty = { isConfigured: false, autoPublishOn: false, batches: [], upcoming: [] };
   const configured = await isSupabaseConfigured();
-  if (!configured) {
-    return {
-      isConfigured: false,
-      batches: [],
-      queuedSubmissions: [],
-      approvedUnqueued: [],
-    };
-  }
+  if (!configured) return empty;
 
   try {
     const supabase = createAdminSupabaseClient();
+    const todayWib = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-    // 1. Fetch batches (exclude archived or cancelled)
-    const { data: batches } = await supabase
-      .from("publication_batches")
-      .select("*, publication_items(*, submissions(*))")
-      .not("status", "in", '("archived","cancelled")')
-      .order("scheduled_time", { ascending: true });
+    const [batchesRes, slotsRes, settingsRes, queue] = await Promise.all([
+      // Yang sudah tayang atau gagal ada di halaman Sudah Tayang
+      supabase
+        .from("publication_batches")
+        .select("*, publication_items(*, submissions(*))")
+        .not("status", "in", '("archived","cancelled","published","failed")')
+        .order("scheduled_time", { ascending: true }),
+      supabase.from("publication_slots").select("wib_date, slot_time").gte("wib_date", todayWib).neq("status", "cancelled"),
+      supabase.from("app_settings").select("master_automation_enabled, auto_publish_enabled").eq("id", "global").maybeSingle(),
+      selectNextEligibleSubmission(200),
+    ]);
 
-    // 2. Fetch queued submissions (exclude synthetic test records)
-    const { data: queued } = await supabase
-      .from("submissions")
-      .select("*, media_assets(*)")
-      .eq("status", "queued")
-      .not("public_code", "ilike", "TEST%")
-      .order("created_at", { ascending: true });
-
-    // 3. Fetch approved submissions not yet queued (exclude synthetic test records)
-    const { data: approved } = await supabase
-      .from("submissions")
-      .select("*, media_assets(*)")
-      .eq("status", "approved")
-      .not("public_code", "ilike", "TEST%")
-      .order("created_at", { ascending: true });
+    const ids = queue.eligibleSubmissions.map((sub) => sub.id);
+    const { data: media } = ids.length
+      ? await supabase.from("media_assets").select("submission_id").in("submission_id", ids).neq("status", "deleted")
+      : { data: [] };
+    const withPhoto = new Set((media || []).map((m) => m.submission_id));
+    const occupiedSlots = (slotsRes.data || []).map((s) => ({ wibDate: s.wib_date, slotTime: s.slot_time }));
 
     return {
       isConfigured: true,
-      batches: batches || [],
-      queuedSubmissions: queued || [],
-      approvedUnqueued: approved || [],
+      autoPublishOn:
+        settingsRes.data?.master_automation_enabled === true && settingsRes.data?.auto_publish_enabled === true,
+      batches: batchesRes.data || [],
+      upcoming: queue.eligibleSubmissions.map((sub, queueIndex) => ({
+        id: sub.id,
+        public_code: sub.public_code,
+        recipient: sub.recipient,
+        message: sub.message,
+        prioritized: sub.status === "queued",
+        hasPhoto: withPhoto.has(sub.id),
+        schedule: calculateQueueSlotSchedule({ queueIndex, occupiedSlots }).formattedScheduleWIB.replace(" · ", ", jam "),
+      })),
     };
   } catch (err) {
     console.error("Queue fetch error:", err);
-    return {
-      isConfigured: false,
-      batches: [],
-      queuedSubmissions: [],
-      approvedUnqueued: [],
-    };
+    return empty;
   }
 }
 

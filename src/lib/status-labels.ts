@@ -3,7 +3,7 @@ export const STATUS_LABEL: Record<string, string> = {
   pending: "Menunggu dicek",
   needs_review: "Perlu ditinjau",
   approved: "Disetujui",
-  queued: "Di antrean",
+  queued: "Didahulukan",
   publishing: "Sedang tayang",
   published: "Sudah tayang",
   rejected: "Ditolak",

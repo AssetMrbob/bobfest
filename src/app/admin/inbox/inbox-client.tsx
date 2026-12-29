@@ -60,7 +60,7 @@ const STATUS_TOAST_MESSAGE: Record<string, string> = {
   approved: "Fess berhasil disetujui.",
   rejected: "Fess berhasil ditolak.",
   needs_review: "Fess ditandai perlu ditinjau.",
-  queued: "Fess berhasil dimasukkan ke antrean.",
+  queued: "Fess akan tayang duluan.",
 };
 
 export function InboxClient({ initialSubmissions, isConfigured }: InboxClientProps) {
@@ -411,7 +411,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                 disabled={isSubmitting}
                 className="px-3 py-1.5 bg-[#2563EB] text-white rounded-lg text-xs font-medium hover:bg-[#1D4ED8] disabled:opacity-50"
               >
-                Antrekan semua
+                Dahulukan semua
               </button>
               <button
                 onClick={() => handleBulkModerate("rejected")}
@@ -588,8 +588,8 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                       onClick={() => handleModerate(dbId, "queued")}
                       disabled={sub.status === "queued" || isSubmitting}
                       className="w-11 h-11 inline-flex items-center justify-center text-[#2563EB] bg-[#EFF6FF] hover:bg-[#DBEAFE] rounded-lg disabled:opacity-30 cursor-pointer touch-manipulation"
-                      title="Masukkan antrean"
-                      aria-label="Masukkan antrean"
+                      title="Dahulukan tayang"
+                      aria-label="Dahulukan tayang"
                     >
                       <Clock className="w-4 h-4" />
                     </button>
@@ -634,7 +634,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                     <th className="py-3 px-2 w-14 text-center">Lihat</th>
                     <th className="py-3 px-2 w-16 text-center">Setujui</th>
                     <th className="py-3 px-2 w-16 text-center">Tinjau</th>
-                    <th className="py-3 px-2 w-16 text-center">Antre</th>
+                    <th className="py-3 px-2 w-16 text-center">Duluan</th>
                     <th className="py-3 px-2 w-16 text-center">Tolak</th>
                   </tr>
                 </thead>
@@ -735,8 +735,8 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                             onClick={() => handleModerate(dbId, "queued")}
                             disabled={sub.status === "queued" || isSubmitting}
                             className="p-2 text-[#2563EB] hover:bg-[#EFF6FF] rounded-xl disabled:opacity-30 cursor-pointer inline-flex items-center justify-center"
-                            title="Masukkan antrean"
-                            aria-label="Masukkan antrean"
+                            title="Dahulukan tayang"
+                            aria-label="Dahulukan tayang"
                           >
                             <Clock className="w-4 h-4" />
                           </button>

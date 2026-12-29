@@ -410,7 +410,7 @@ export async function runBackgroundWorker(
             updated_at: new Date().toISOString(),
           })
           .eq("id", targetSub.id)
-          .eq("status", "approved");
+          .in("status", ["approved", "queued"]);
       }
 
       summary.status = "error";
