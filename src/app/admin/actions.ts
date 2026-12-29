@@ -12,6 +12,7 @@ import { getStorageLedgerMetrics, reconcileBucketStorage, runFifoStorageCleanup 
 import { isGeminiConfigured } from "@/lib/gemini/moderation-service";
 import { getAiQuotaUsage, processSubmissionModeration, runPendingModerationWorker } from "@/lib/gemini/moderation-worker";
 import { normalizeModerationMode } from "@/lib/gemini/types";
+import { isReviewEmailConfigured, sendTestReviewEmail } from "@/lib/notifications/review-email";
 import { humanizeNote } from "@/lib/gemini/human-note";
 import { evaluatePublicationSlot, reservePublicationSlot } from "@/lib/publishing/slot-manager";
 import { selectNextEligibleSubmission } from "@/lib/publishing/queue-selector";
@@ -1167,6 +1168,25 @@ export async function retrySubmissionModeration(submissionId: string) {
   revalidatePath("/admin/queue");
   revalidatePath("/admin");
   return res;
+}
+
+/**
+ * Mengirim email percobaan ke alamat notifikasi admin.
+ */
+export async function sendTestReviewEmailAction(): Promise<{ success: boolean; message: string }> {
+  await assertAdminSession();
+  if (!isReviewEmailConfigured()) return { success: false, message: "Email belum disambungkan." };
+  try {
+    await sendTestReviewEmail();
+    return { success: true, message: "Email terkirim. Cek kotak masuk kamu, atau folder spam." };
+  } catch (err) {
+    console.error("[ReviewEmail] Test failed:", (err as Error).message);
+    const wrongLogin = (err as { code?: string }).code === "EAUTH";
+    return {
+      success: false,
+      message: wrongLogin ? "Gmail menolak sandi aplikasinya. Buat yang baru, lalu ganti di Vercel." : "Email gagal dikirim. Coba lagi.",
+    };
+  }
 }
 
 /**

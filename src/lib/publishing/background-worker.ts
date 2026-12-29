@@ -7,6 +7,7 @@ import { generateAndPersistPublicationAssets } from "@/lib/rendering/publication
 import { performTokenHealthAndRefresh } from "./token-maintenance";
 import { performStorageMaintenance } from "./storage-maintenance";
 import { recoverStaleJobs } from "./stale-job-recovery";
+import { notifyReviewByEmail } from "@/lib/notifications/review-email";
 import { processSubmissionModeration } from "@/lib/gemini/moderation-worker";
 import { runAutomatedModerationBatch } from "@/lib/gemini/automated-moderation-runner";
 import { normalizeModerationMode } from "@/lib/gemini/types";
@@ -180,6 +181,8 @@ export async function runBackgroundWorker(
           workerId,
           5
         );
+        // Di dalam kunci yang sama supaya email tidak terkirim dobel
+        await notifyReviewByEmail();
       } finally {
         await DistributedLockManager.releaseLock("lock:moderation_worker", workerId, modLock.fencingToken);
       }

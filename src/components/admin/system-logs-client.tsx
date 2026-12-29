@@ -37,6 +37,10 @@ function describeLog(log: SystemLogEntry): { title: string; detail?: string } {
     }
     case "AI_MODERATION_BUDGET_EXHAUSTED":
       return { title: "Jatah cek hari ini habis", detail: "Fess berikutnya perlu dicek sendiri" };
+    case "REVIEW_EMAIL_SENT":
+      return { title: "Email notifikasi terkirim", detail: meta.count ? `${meta.count} fess perlu ditinjau` : undefined };
+    case "REVIEW_EMAIL_FAILED":
+      return { title: "Email notifikasi gagal", detail: "Coba kirim email percobaan di atas" };
     case "bulk_moderation":
       return {
         title: "Beberapa fess diubah sekaligus",

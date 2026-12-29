@@ -8,6 +8,8 @@ import { InstagramIcon } from "@/components/ui/icons";
 import { SystemLogsClient } from "@/components/admin/system-logs-client";
 import { SocialIntegrationsClient } from "@/components/admin/social-integrations-client";
 import { AutomationControlsClient } from "@/components/admin/automation-controls-client";
+import { ReviewEmailCard } from "@/components/admin/review-email-card";
+import { isReviewEmailConfigured } from "@/lib/notifications/review-email";
 import { Suspense } from "react";
 import { isGeminiConfigured, getGeminiModelName } from "@/lib/gemini/moderation-service";
 
@@ -44,6 +46,8 @@ async function SettingsContent() {
 
       {/* Phase 08: Automation Controls & Health Component */}
       <AutomationControlsClient initialData={automationData} />
+
+      <ReviewEmailCard connected={isReviewEmailConfigured()} />
 
       <form
         action={async (formData: FormData) => {
