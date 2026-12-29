@@ -17,7 +17,7 @@ export default function AdminInboxPage() {
     <Suspense
       fallback={
         <div className="p-8 text-center text-sm text-[#737373]">
-          Loading inbox submissions...
+          Memuat fess...
         </div>
       }
     >

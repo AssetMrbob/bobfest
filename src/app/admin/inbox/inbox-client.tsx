@@ -1,8 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { formatDateTime } from "@/lib/utils";
+import { STATUS_LABEL, statusLabel } from "@/lib/status-labels";
+import { useReviewAlerts } from "@/components/admin/review-alerts";
 import { SubmissionStatus } from "@/lib/supabase/types";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -34,6 +36,7 @@ interface AdminSubmissionItem {
   status: SubmissionStatus;
   createdAt: string;
   moderationNotes?: string;
+  moderationStatus?: string;
   mediaAssets?: AdminMediaAssetItem[];
   mediaAsset?: {
     id: string;
@@ -64,7 +67,15 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
   const router = useRouter();
   const [submissions, setSubmissions] = React.useState<AdminSubmissionItem[]>(initialSubmissions);
   const [searchQuery, setSearchQuery] = React.useState("");
-  const [statusFilter, setStatusFilter] = React.useState<string>("all");
+  const { refresh: refreshAlerts } = useReviewAlerts();
+  const requestedStatus = useSearchParams().get("status");
+  const initialFilter = requestedStatus && STATUS_LABEL[requestedStatus] ? requestedStatus : "all";
+  const [statusFilter, setStatusFilter] = React.useState<string>(initialFilter);
+  const [prevRequested, setPrevRequested] = React.useState(requestedStatus);
+  if (prevRequested !== requestedStatus) {
+    setPrevRequested(requestedStatus);
+    setStatusFilter(initialFilter);
+  }
   const [selectedSubmission, setSelectedSubmission] = React.useState<AdminSubmissionItem | null>(null);
   const [moderationReason, setModerationReason] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -83,6 +94,11 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
     setPrevInitial(initialSubmissions);
     setSubmissions(initialSubmissions);
   }
+
+  // Angka notifikasi ikut diperbarui setiap daftar fess berubah.
+  React.useEffect(() => {
+    refreshAlerts();
+  }, [initialSubmissions, refreshAlerts]);
 
   const showToast = React.useCallback((type: "success" | "error", message: string) => {
     setToast({ type, message });
@@ -143,14 +159,14 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
       setSubmissions((prev) =>
         prev.map((item) =>
           getDbId(item) === dbId
-            ? { ...item, status: newStatus, moderationNotes: reason || item.moderationNotes }
+            ? { ...item, status: newStatus, moderationStatus: undefined, moderationNotes: reason || undefined }
             : item
         )
       );
 
       if (selectedSubmission && getDbId(selectedSubmission) === dbId) {
         setSelectedSubmission((prev) =>
-          prev ? { ...prev, status: newStatus, moderationNotes: reason || prev.moderationNotes } : null
+          prev ? { ...prev, status: newStatus, moderationStatus: undefined, moderationNotes: reason || undefined } : null
         );
       }
 
@@ -178,7 +194,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
 
       setSubmissions((prev) =>
         prev.map((item) =>
-          selectedIds.has(getDbId(item)) ? { ...item, status: newStatus } : item
+          selectedIds.has(getDbId(item)) ? { ...item, status: newStatus, moderationStatus: undefined, moderationNotes: undefined } : item
         )
       );
       setSelectedIds(new Set());
@@ -211,22 +227,20 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
     }
   };
 
-  const getModerationBadge = (moderationStatus?: string, status?: SubmissionStatus) => {
-    const key = moderationStatus || "";
+  const getModerationBadge = (moderationStatus?: string) => {
     const badgeMap: Record<string, { label: string; cls: string }> = {
-      ai_approved: { label: "AI Approved", cls: "bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]" },
-      ai_needs_review: { label: "Needs Review", cls: "bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]" },
-      ai_rejected_recommended: { label: "AI Rejection Recommended", cls: "bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]" },
-      ai_rejected: { label: "AI Rejection Recommended", cls: "bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]" },
-      approved: { label: "Manually Approved", cls: "bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]" },
-      rejected: { label: "Rejected", cls: "bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]" },
-      ai_error: { label: "AI Error", cls: "bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]" },
-      budget_exhausted_manual: { label: "AI Budget Exhausted", cls: "bg-[#FEFCE8] text-[#A16207] border border-[#FEF08A]" },
-      image_privacy_review: { label: "Image Privacy Review", cls: "bg-[#EEF2FF] text-[#4338CA] border border-[#C7D2FE]" },
-      manual_review_queued: { label: "Needs Review", cls: "bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]" },
+      ai_approved: { label: "Lolos otomatis", cls: "bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]" },
+      ai_needs_review: { label: "Meragukan", cls: "bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]" },
+      ai_rejected_recommended: { label: "Saran: tolak", cls: "bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]" },
+      ai_rejected: { label: "Saran: tolak", cls: "bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]" },
+      approved: { label: "Oleh admin", cls: "bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]" },
+      ai_error: { label: "Gagal dicek", cls: "bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]" },
+      budget_exhausted_manual: { label: "Jatah cek habis", cls: "bg-[#FEFCE8] text-[#A16207] border border-[#FEF08A]" },
+      render_failed: { label: "Gambar gagal dibuat", cls: "bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]" },
+      image_privacy_review: { label: "Ada foto", cls: "bg-[#EEF2FF] text-[#4338CA] border border-[#C7D2FE]" },
     };
 
-    const resolved = badgeMap[key] || (status === "needs_review" ? badgeMap.ai_needs_review : null);
+    const resolved = badgeMap[moderationStatus || ""];
     if (!resolved) return null;
 
     return (
@@ -249,8 +263,8 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
     }[status] || "bg-[#FAFAFA] text-[#52667D]";
 
     return (
-      <span className={`inline-block px-2 py-0.5 text-[11px] font-medium rounded capitalize ${styles}`}>
-        {status.replace("_", " ")}
+      <span className={`inline-block px-2 py-0.5 text-[11px] font-medium rounded ${styles}`}>
+        {statusLabel(status)}
       </span>
     );
   };
@@ -272,7 +286,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
             type="button"
             onClick={() => setToast(null)}
             className="p-1 rounded hover:bg-black/5 cursor-pointer"
-            aria-label="Close notification"
+            aria-label="Tutup"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -285,10 +299,10 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
           <AlertTriangle className="w-4 h-4 shrink-0 text-[#CA8A04] mt-0.5" />
           <div className="space-y-1">
             <p className="font-semibold text-[#713F12]">
-              Database Service Unavailable
+              Database belum tersambung
             </p>
             <p>
-              Dedicated BOBFESS Supabase database credentials are not configured in <code>.env.local</code>. No simulated or mock submissions are displayed.
+              Fess belum bisa ditampilkan. Hubungi pengelola website.
             </p>
           </div>
         </div>
@@ -298,11 +312,8 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 pb-3 sm:pb-4 border-b border-white/60">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-[#182637]">
-            Inbox
+            Fess Masuk
           </h1>
-          <p className="text-xs text-[#52667D] mt-0.5">
-            Review incoming submissions and assign them to the publishing queue.
-          </p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -313,24 +324,23 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                 if (res && "error" in res && res.error) {
                   showToast("error", res.error);
                 } else {
-                  showToast("success", "Moderasi AI selesai dijalankan.");
+                  showToast("success", "Fess baru selesai dicek.");
                   router.refresh();
                 }
               } catch {
-                showToast("error", "Gagal menjalankan moderasi AI.");
+                showToast("error", "Pengecekan gagal. Coba lagi.");
               } finally {
                 setIsSubmitting(false);
               }
             }}
             disabled={isSubmitting}
             className="px-3 py-1.5 bg-[#EFF6FF] text-[#2563EB] hover:bg-[#DBEAFE] border border-[#BFDBFE] rounded-lg text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-            title="Run Gemini Moderation Worker on unreviewed messages"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Run AI Moderation</span>
+            <span>Cek Fess Baru</span>
           </button>
           <div className="text-xs text-[#52667D]">
-            Showing {filteredSubmissions.length} of {submissions.length} messages
+            {filteredSubmissions.length} dari {submissions.length} fess
           </div>
         </div>
       </div>
@@ -342,7 +352,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by text, recipient, or code..."
+            placeholder="Cari isi, penerima, atau kode"
             className="pl-9 h-11 sm:h-9 text-base sm:text-xs"
           />
         </div>
@@ -355,13 +365,13 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                 <button
                   key={tab}
                   onClick={() => setStatusFilter(tab)}
-                  className={`min-h-[38px] sm:min-h-[32px] px-3 py-1.5 text-xs rounded-lg font-medium capitalize transition-colors whitespace-nowrap cursor-pointer touch-manipulation ${
+                  className={`min-h-[38px] sm:min-h-[32px] px-3 py-1.5 text-xs rounded-lg font-medium transition-colors whitespace-nowrap cursor-pointer touch-manipulation ${
                     statusFilter === tab
                       ? "bg-[#2563EB] text-[#FFFFFF]"
                       : "bg-[#FAFAFA] text-[#52667D] hover:text-[#182637] border border-white/75"
                   }`}
                 >
-                  {tab.replace("_", " ")}
+                  {statusLabel(tab)}
                 </button>
               )
             )}
@@ -377,7 +387,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
               ) : (
                 <Square className="w-4 h-4 text-[#52667D]" />
               )}
-              <span>{selectedIds.size > 0 ? `${selectedIds.size} selected` : "Select All"}</span>
+              <span>{selectedIds.size > 0 ? `${selectedIds.size} dipilih` : "Pilih semua"}</span>
             </button>
           )}
         </div>
@@ -386,7 +396,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
         {selectedIds.size > 0 && (
           <div className="p-3 bg-[#EFF6FF] border border-[#BFDBFE] rounded-xl flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-medium text-[#1E40AF]">
-              {selectedIds.size} message{selectedIds.size > 1 ? "s" : ""} selected
+              {selectedIds.size} fess dipilih
             </span>
             <div className="flex items-center gap-1.5">
               <button
@@ -394,27 +404,27 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                 disabled={isSubmitting}
                 className="px-3 py-1.5 bg-[#16A34A] text-white rounded-lg text-xs font-medium hover:bg-[#15803D] disabled:opacity-50"
               >
-                Approve All
+                Setujui semua
               </button>
               <button
                 onClick={() => handleBulkModerate("queued")}
                 disabled={isSubmitting}
                 className="px-3 py-1.5 bg-[#2563EB] text-white rounded-lg text-xs font-medium hover:bg-[#1D4ED8] disabled:opacity-50"
               >
-                Queue All
+                Antrekan semua
               </button>
               <button
                 onClick={() => handleBulkModerate("rejected")}
                 disabled={isSubmitting}
                 className="px-3 py-1.5 bg-[#DC2626] text-white rounded-lg text-xs font-medium hover:bg-[#B91C1C] disabled:opacity-50"
               >
-                Reject All
+                Tolak semua
               </button>
               <button
                 onClick={() => setSelectedIds(new Set())}
                 className="px-2.5 py-1.5 text-xs text-[#52667D] hover:text-[#182637]"
               >
-                Cancel
+                Batal
               </button>
             </div>
           </div>
@@ -426,12 +436,12 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
         <div className="glass-panel-strong rounded-3xl p-8 sm:p-12 text-center">
           <Filter className="w-6 h-6 mx-auto text-[#A3A3A3] mb-2" />
           <h3 className="text-sm font-semibold text-[#182637]">
-            {!isConfigured ? "Database Connection Required" : "No submissions found"}
+            {!isConfigured ? "Database belum tersambung" : "Tidak ada fess"}
           </h3>
           <p className="text-xs text-[#52667D] mt-1">
             {!isConfigured
-              ? "Live submissions will be displayed here once dedicated Supabase credentials are configured in .env.local."
-              : "Try adjusting your search terms or filter selection."}
+              ? "Hubungi pengelola website."
+              : "Coba kata kunci atau pilihan status lain."}
           </p>
         </div>
       ) : (
@@ -471,6 +481,8 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                     </span>
                   </div>
                 </div>
+
+                {getModerationBadge(sub.moderationStatus)}
 
                 {/* Full Message Body (No clipping or line-clamp) */}
                 <div className="space-y-2">
@@ -530,7 +542,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                             </span>
                           </button>
                         ) : (
-                          <p className="text-xs text-[#52667D]">Preview foto tidak tersedia.</p>
+                          <p className="text-xs text-[#52667D]">Foto tidak bisa ditampilkan.</p>
                         )}
                       </div>
                     ))}
@@ -539,7 +551,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
 
                 {sub.moderationNotes && (
                   <div className="p-2 bg-[#FEFCE8] border border-[#FEF08A] rounded text-[11px] text-[#854D0E]">
-                    Note: {sub.moderationNotes}
+                    {sub.moderationNotes}
                   </div>
                 )}
 
@@ -550,7 +562,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                     className="min-h-[44px] px-3 inline-flex items-center gap-1.5 text-xs text-[#52667D] hover:text-[#182637] rounded-lg transition-colors cursor-pointer"
                   >
                     <Eye className="w-4 h-4" />
-                    <span>View</span>
+                    <span>Lihat</span>
                   </button>
 
                   <div className="flex items-center gap-1">
@@ -558,8 +570,8 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                       onClick={() => handleModerate(dbId, "approved")}
                       disabled={sub.status === "approved" || isSubmitting}
                       className="w-11 h-11 inline-flex items-center justify-center text-[#16A34A] bg-[#F0FDF4] hover:bg-[#DCFCE7] rounded-lg disabled:opacity-30 cursor-pointer touch-manipulation"
-                      title="Approve"
-                      aria-label="Approve submission"
+                      title="Setujui"
+                      aria-label="Setujui fess"
                     >
                       <Check className="w-4 h-4" />
                     </button>
@@ -567,8 +579,8 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                       onClick={() => handleModerate(dbId, "needs_review")}
                       disabled={sub.status === "needs_review" || isSubmitting}
                       className="w-11 h-11 inline-flex items-center justify-center text-[#EA580C] bg-[#FFF7ED] hover:bg-[#FFEDD5] rounded-lg disabled:opacity-30 cursor-pointer touch-manipulation"
-                      title="Mark Needs Review"
-                      aria-label="Mark needs review"
+                      title="Tandai perlu ditinjau"
+                      aria-label="Tandai perlu ditinjau"
                     >
                       <HelpCircle className="w-4 h-4" />
                     </button>
@@ -576,8 +588,8 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                       onClick={() => handleModerate(dbId, "queued")}
                       disabled={sub.status === "queued" || isSubmitting}
                       className="w-11 h-11 inline-flex items-center justify-center text-[#2563EB] bg-[#EFF6FF] hover:bg-[#DBEAFE] rounded-lg disabled:opacity-30 cursor-pointer touch-manipulation"
-                      title="Queue for publishing"
-                      aria-label="Queue for publishing"
+                      title="Masukkan antrean"
+                      aria-label="Masukkan antrean"
                     >
                       <Clock className="w-4 h-4" />
                     </button>
@@ -585,8 +597,8 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                       onClick={() => setConfirmRejectTarget({ dbId, displayCode: sub.id })}
                       disabled={sub.status === "rejected" || isSubmitting}
                       className="w-11 h-11 inline-flex items-center justify-center text-[#DC2626] bg-[#FEF2F2] hover:bg-[#FEE2E2] rounded-lg disabled:opacity-30 cursor-pointer touch-manipulation"
-                      title="Reject"
-                      aria-label="Reject submission"
+                      title="Tolak"
+                      aria-label="Tolak fess"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -615,15 +627,15 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                         )}
                       </button>
                     </th>
-                    <th className="py-3 px-3 w-28">Ref Code</th>
+                    <th className="py-3 px-3 w-28">Kode</th>
                     <th className="py-3 px-3 w-28">Status</th>
-                    <th className="py-3 px-4">Message</th>
-                    <th className="py-3 px-3 w-32">Date</th>
-                    <th className="py-3 px-2 w-14 text-center">View</th>
-                    <th className="py-3 px-2 w-16 text-center">Approve</th>
-                    <th className="py-3 px-2 w-16 text-center">Review</th>
-                    <th className="py-3 px-2 w-16 text-center">Queue</th>
-                    <th className="py-3 px-2 w-16 text-center">Reject</th>
+                    <th className="py-3 px-4">Isi fess</th>
+                    <th className="py-3 px-3 w-32">Masuk</th>
+                    <th className="py-3 px-2 w-14 text-center">Lihat</th>
+                    <th className="py-3 px-2 w-16 text-center">Setujui</th>
+                    <th className="py-3 px-2 w-16 text-center">Tinjau</th>
+                    <th className="py-3 px-2 w-16 text-center">Antre</th>
+                    <th className="py-3 px-2 w-16 text-center">Tolak</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/60">
@@ -655,7 +667,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                         <td className="py-3.5 px-3 whitespace-nowrap">
                           <div className="flex flex-col items-start">
                             {getStatusBadge(sub.status)}
-                            {getModerationBadge((sub as { moderationStatus?: string }).moderationStatus, sub.status)}
+                            {getModerationBadge(sub.moderationStatus)}
                           </div>
                         </td>
                         <td className="py-3.5 px-4 text-[#182637] min-w-[260px]">
@@ -679,7 +691,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                           )}
                           {sub.moderationNotes && (
                             <div className="mt-2 p-2 bg-[#FEFCE8]/90 border border-[#FEF08A] rounded-xl text-[11px] text-[#854D0E]">
-                              Note: {sub.moderationNotes}
+                              {sub.moderationNotes}
                             </div>
                           )}
                         </td>
@@ -690,8 +702,8 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                           <button
                             onClick={() => handleSelectSubmission(sub)}
                             className="p-2 text-[#52667D] hover:text-[#182637] hover:bg-white/80 rounded-xl cursor-pointer inline-flex items-center justify-center"
-                            title="View Details"
-                            aria-label="View Details"
+                            title="Lihat detail"
+                            aria-label="Lihat detail"
                           >
                             <Eye className="w-4 h-4" />
                           </button>
@@ -701,8 +713,8 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                             onClick={() => handleModerate(dbId, "approved")}
                             disabled={sub.status === "approved" || isSubmitting}
                             className="p-2 text-[#16A34A] hover:bg-[#F0FDF4] rounded-xl disabled:opacity-30 cursor-pointer inline-flex items-center justify-center"
-                            title="Approve"
-                            aria-label="Approve"
+                            title="Setujui"
+                            aria-label="Setujui"
                           >
                             <Check className="w-4 h-4" />
                           </button>
@@ -712,8 +724,8 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                             onClick={() => handleModerate(dbId, "needs_review")}
                             disabled={sub.status === "needs_review" || isSubmitting}
                             className="p-2 text-[#EA580C] hover:bg-[#FFF7ED] rounded-xl disabled:opacity-30 cursor-pointer inline-flex items-center justify-center"
-                            title="Mark Needs Review"
-                            aria-label="Needs Review"
+                            title="Tandai perlu ditinjau"
+                            aria-label="Tandai perlu ditinjau"
                           >
                             <HelpCircle className="w-4 h-4" />
                           </button>
@@ -723,8 +735,8 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                             onClick={() => handleModerate(dbId, "queued")}
                             disabled={sub.status === "queued" || isSubmitting}
                             className="p-2 text-[#2563EB] hover:bg-[#EFF6FF] rounded-xl disabled:opacity-30 cursor-pointer inline-flex items-center justify-center"
-                            title="Queue for publishing"
-                            aria-label="Queue"
+                            title="Masukkan antrean"
+                            aria-label="Masukkan antrean"
                           >
                             <Clock className="w-4 h-4" />
                           </button>
@@ -734,8 +746,8 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                             onClick={() => setConfirmRejectTarget({ dbId, displayCode: sub.id })}
                             disabled={sub.status === "rejected" || isSubmitting}
                             className="p-2 text-[#DC2626] hover:bg-[#FEF2F2] rounded-xl disabled:opacity-30 cursor-pointer inline-flex items-center justify-center"
-                            title="Reject"
-                            aria-label="Reject"
+                            title="Tolak"
+                            aria-label="Tolak"
                           >
                             <X className="w-4 h-4" />
                           </button>
@@ -783,7 +795,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                                       </span>
                                     </button>
                                   ) : (
-                                    <span className="text-xs text-[#52667D]">Preview tidak tersedia</span>
+                                    <span className="text-xs text-[#52667D]">Foto tidak bisa ditampilkan</span>
                                   )}
                                 </div>
                               ))}
@@ -808,18 +820,18 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
           onClose={() => {
             if (!isSubmitting) setConfirmRejectTarget(null);
           }}
-          title={`Confirm Rejection (${confirmRejectTarget.displayCode})`}
-          description="Are you sure you want to reject this submission? This action excludes it from publishing."
+          title={`Tolak fess ${confirmRejectTarget.displayCode}?`}
+          description="Fess ini tidak akan ditayangkan."
         >
           <div className="space-y-4 text-xs">
             <div>
               <label className="block text-[#182637] font-medium mb-1">
-                Reason for Rejection <span className="text-[#A3A3A3]">(Optional)</span>
+                Alasan <span className="text-[#A3A3A3]">(boleh kosong)</span>
               </label>
               <Input
                 value={moderationReason}
                 onChange={(e) => setModerationReason(e.target.value)}
-                placeholder="e.g. Contains private contact info or off-topic content"
+                placeholder="Contoh: ada nomor HP orang lain"
                 className="h-11 sm:h-9 text-base sm:text-xs"
               />
             </div>
@@ -831,7 +843,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                 onClick={() => setConfirmRejectTarget(null)}
                 className="w-full sm:w-auto"
               >
-                Cancel
+                Batal
               </Button>
               <Button
                 variant="destructive"
@@ -840,7 +852,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                 onClick={() => handleModerate(confirmRejectTarget.dbId, "rejected", moderationReason)}
                 className="w-full sm:w-auto"
               >
-                Confirm Reject
+                Tolak fess
               </Button>
             </div>
           </div>
@@ -852,13 +864,13 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
         <Modal
           isOpen={true}
           onClose={handleCloseDetailModal}
-          title={`Submission ${selectedSubmission.id}`}
-          description={`Created at ${formatDateTime(selectedSubmission.createdAt)}`}
+          title={`Fess ${selectedSubmission.id}`}
+          description={`Masuk ${formatDateTime(selectedSubmission.createdAt)}`}
         >
           <div className="space-y-4 text-xs">
             {selectedSubmission.recipient && (
               <div>
-                <span className="text-[#52667D] block mb-0.5">Recipient:</span>
+                <span className="text-[#52667D] block mb-0.5">Untuk:</span>
                 <p className="font-semibold text-[#182637] text-sm">
                   {selectedSubmission.recipient}
                 </p>
@@ -866,7 +878,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
             )}
 
             <div>
-              <span className="text-[#52667D] block mb-0.5">Message:</span>
+              <span className="text-[#52667D] block mb-0.5">Isi fess:</span>
               <p className="p-3 bg-white/60 border border-white/80 rounded-2xl text-sm text-[#182637] whitespace-pre-wrap leading-relaxed">
                 {selectedSubmission.message}
               </p>
@@ -875,16 +887,16 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
             {/* Media Attachment Preview */}
             {selectedSubmission.mediaAsset && (
               <div className="space-y-1.5 pt-1">
-                <span className="text-[#52667D] block">Attached Media:</span>
+                <span className="text-[#52667D] block">Lampiran:</span>
                 <div className="p-3 bg-white/60 border border-white/80 rounded-2xl">
                   {loadingMedia && (
-                    <p className="text-xs text-[#52667D]">Loading secure preview...</p>
+                    <p className="text-xs text-[#52667D]">Membuka lampiran...</p>
                   )}
                   {activeMediaSignedUrl && selectedSubmission.mediaAsset.mimeType.startsWith("image/") && (
                     <div className="rounded overflow-hidden max-h-72 flex items-center justify-center bg-black/5">
                       <img
                         src={activeMediaSignedUrl}
-                        alt="Submitted media preview"
+                        alt="Lampiran fess"
                         className="max-h-72 object-contain"
                       />
                     </div>
@@ -897,10 +909,10 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                     />
                   )}
                   {!loadingMedia && !activeMediaSignedUrl && (
-                    <p className="text-xs text-[#991B1B]">Media is deleted or preview unavailable.</p>
+                    <p className="text-xs text-[#991B1B]">Lampiran sudah dihapus atau tidak bisa dibuka.</p>
                   )}
                   <p className="text-[10px] text-[#52667D] mt-2">
-                    {selectedSubmission.mediaAsset.mimeType} • {(selectedSubmission.mediaAsset.sizeBytes / 1024).toFixed(0)} KB
+                    {(selectedSubmission.mediaAsset.sizeBytes / 1024).toFixed(0)} KB
                   </p>
                 </div>
               </div>
@@ -910,7 +922,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
               <div className="p-3 bg-[#FEFCE8] border border-[#FEF08A] rounded-lg text-[#854D0E] flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold block">Moderator Note:</span>
+                  <span className="font-semibold block">Catatan</span>
                   <span>{selectedSubmission.moderationNotes}</span>
                 </div>
               </div>
@@ -933,11 +945,11 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                       if (res && "error" in res && res.error) {
                         showToast("error", res.error);
                       } else {
-                        showToast("success", "Evaluasi AI berhasil dijalankan.");
+                        showToast("success", "Fess selesai dicek ulang.");
                         router.refresh();
                       }
                     } catch {
-                      showToast("error", "Gagal menjalankan evaluasi AI.");
+                      showToast("error", "Gagal dicek ulang. Coba lagi.");
                     } finally {
                       setIsSubmitting(false);
                     }
@@ -946,7 +958,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                   className="w-full sm:w-auto text-xs inline-flex items-center gap-1.5"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Re-evaluate AI</span>
+                  <span>Cek ulang</span>
                 </Button>
                 <Button
                   size="md"
@@ -960,7 +972,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                   }
                   className="w-full sm:w-auto text-xs"
                 >
-                  Reject
+                  Tolak
                 </Button>
                 <Button
                   size="md"
@@ -969,7 +981,7 @@ export function InboxClient({ initialSubmissions, isConfigured }: InboxClientPro
                   onClick={() => handleModerate(getDbId(selectedSubmission), "approved")}
                   className="w-full sm:w-auto text-xs"
                 >
-                  Approve
+                  Setujui
                 </Button>
               </div>
             </div>

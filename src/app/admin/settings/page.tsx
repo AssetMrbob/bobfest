@@ -23,15 +23,12 @@ async function SettingsContent() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/60">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-[#182637]">
-            Settings & Business Rules
+            Pengaturan
           </h1>
-          <p className="text-xs text-[#52667D] mt-0.5">
-            Configure system thresholds, publication cadences, and storage policies.
-          </p>
         </div>
         {!settings.isConfigured && (
           <span className="text-xs text-[#854D0E] bg-[#FEFCE8] px-2.5 py-1 rounded border border-[#FEF08A]">
-            Service Unavailable
+            Tidak tersedia
           </span>
         )}
       </div>
@@ -40,7 +37,7 @@ async function SettingsContent() {
         <div className="p-3.5 bg-[#FEFCE8] border border-[#FEF08A] rounded-xl text-xs text-[#854D0E] flex items-start gap-2.5">
           <AlertCircle className="w-4 h-4 shrink-0 text-[#CA8A04] mt-0.5" />
           <p>
-            Dedicated Supabase database is not configured in <code>.env.local</code>. Settings cannot be loaded or persisted until live credentials are provided.
+            Database belum tersambung, jadi pengaturan belum bisa dibuka atau disimpan.
           </p>
         </div>
       )}
@@ -60,31 +57,31 @@ async function SettingsContent() {
           <div className="flex items-center gap-2 pb-2 border-b border-white/60">
             <ShieldCheck className="w-4 h-4 text-[#2563EB]" />
             <h2 className="text-sm font-semibold text-[#182637]">
-              Submission Gatekeeper Controls
+              Penerimaan Fess
             </h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
               <label className="block font-medium text-[#182637] mb-1">
-                Accept Anonymous Submissions
+                Terima fess baru
               </label>
               <select
                 name="accept_submissions"
                 defaultValue={settings.accept_submissions ? "true" : "false"}
                 className="w-full h-11 sm:h-9 px-3 text-base sm:text-xs bg-white/90 border border-[#6482A0]/30 rounded-2xl text-[#182637] shadow-[inset_0_1px_2px_rgba(30,80,130,0.06)] focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 focus:outline-none"
               >
-                <option value="true">Enabled (Accepting incoming submissions)</option>
-                <option value="false">Paused (Reject new submissions with friendly notice)</option>
+                <option value="true">Dibuka</option>
+                <option value="false">Ditutup sementara</option>
               </select>
               <span className="text-[11px] text-[#52667D] mt-1 block">
-                Emergency switch to pause all incoming public submissions.
+                Kalau ditutup, orang belum bisa mengirim fess.
               </span>
             </div>
 
             <div>
               <label className="block font-medium text-[#182637] mb-1">
-                Max Message Character Length
+                Panjang fess maksimal
               </label>
               <Input
                 defaultValue={settings.max_message_length}
@@ -92,7 +89,7 @@ async function SettingsContent() {
                 className="h-9 text-xs"
               />
               <span className="text-[11px] text-[#52667D] mt-1 block">
-                Enforced server-side at 500 characters maximum.
+                Dihitung dalam huruf.
               </span>
             </div>
           </div>
@@ -104,7 +101,7 @@ async function SettingsContent() {
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#2563EB]" />
               <h2 className="text-sm font-semibold text-[#182637]">
-                Gemini AI Moderation & Quota
+                Pengecekan Otomatis
               </h2>
             </div>
             <span
@@ -114,33 +111,33 @@ async function SettingsContent() {
                   : "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]"
               }`}
             >
-              {isGeminiConfigured() ? "Free Tier Connected" : "API Key Missing"}
+              {isGeminiConfigured() ? "Aktif" : "Belum tersambung"}
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-white/60 p-3.5 rounded-2xl border border-white/80">
             <div>
               <span className="text-[10px] text-[#52667D] block uppercase tracking-wider font-mono">
-                Model In Use
+                Memakai
               </span>
               <span className="font-mono font-semibold text-[#182637]">
-                {getGeminiModelName()}
+                {getGeminiModelName().startsWith("gemini") ? "Google Gemini" : getGeminiModelName()}
               </span>
             </div>
             <div>
               <span className="text-[10px] text-[#52667D] block uppercase tracking-wider font-mono">
-                Today AI Requests
+                Dicek hari ini
               </span>
               <span className="font-semibold text-[#182637]">
-                {aiQuota.requestsToday} / {aiQuota.dailyBudget} requests
+                {aiQuota.requestsToday} dari {aiQuota.dailyBudget} fess
               </span>
             </div>
             <div>
               <span className="text-[10px] text-[#52667D] block uppercase tracking-wider font-mono">
-                Last AI Status
+                Kondisi
               </span>
               <span className="text-[#182637]">
-                {aiQuota.lastError ? `Error: ${aiQuota.lastError.slice(0, 30)}` : "Operational"}
+                {aiQuota.lastError ? "Terakhir gagal" : "Normal"}
               </span>
             </div>
           </div>
@@ -148,25 +145,22 @@ async function SettingsContent() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
               <label className="block font-medium text-[#182637] mb-1">
-                Moderation Mode
+                Cara mengecek fess
               </label>
               <select
                 name="moderation_mode"
                 defaultValue={normalizeModerationMode(settings.moderation_mode)}
                 className="w-full h-11 sm:h-9 px-3 text-base sm:text-xs bg-white/90 border border-[#6482A0]/30 rounded-2xl text-[#182637] shadow-[inset_0_1px_2px_rgba(30,80,130,0.06)] focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 focus:outline-none"
               >
-                <option value="ai_assisted">AI Assisted (Recommend decision, admin confirms)</option>
-                <option value="smart_auto">Smart Auto (Auto-approve low-risk text; human review for doubts/media)</option>
-                <option value="manual">Manual (Bypass AI, all to manual review)</option>
+                <option value="ai_assisted">Dibantu saran, kamu yang menyetujui</option>
+                <option value="smart_auto">Otomatis, yang meragukan kamu cek</option>
+                <option value="manual">Semua kamu cek sendiri</option>
               </select>
-              <span className="text-[11px] text-[#52667D] mt-1 block">
-                Instagram auto-publish remains disabled regardless of AI mode.
-              </span>
             </div>
 
             <div>
               <label className="block font-medium text-[#182637] mb-1">
-                Internal Daily AI Request Budget
+                Jatah cek per hari
               </label>
               <Input
                 name="daily_ai_request_budget"
@@ -176,7 +170,7 @@ async function SettingsContent() {
                 className="h-9 text-xs"
               />
               <span className="text-[11px] text-[#52667D] mt-1 block">
-                Enforced server-side ceiling: 50 requests/day (Free Tier quota guard).
+                Lewat dari ini, fess menunggu sampai besok atau kamu cek sendiri.
               </span>
             </div>
           </div>
@@ -187,64 +181,55 @@ async function SettingsContent() {
           <div className="flex items-center gap-2 pb-2 border-b border-white/60">
             <InstagramIcon className="w-4 h-4 text-[#2563EB]" />
             <h2 className="text-sm font-semibold text-[#182637]">
-              Instagram Publishing Cadence
+              Jadwal Instagram
             </h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
               <label className="block font-medium text-[#182637] mb-1">
-                Instagram Auto-Publishing Automation
+                Tayang otomatis di Instagram
               </label>
               <select
                 name="auto_publish_enabled"
                 defaultValue={settings.auto_publish_enabled ? "true" : "false"}
                 className="w-full h-11 sm:h-9 px-3 text-base sm:text-xs bg-white/90 border border-[#6482A0]/30 rounded-2xl text-[#182637] shadow-[inset_0_1px_2px_rgba(30,80,130,0.06)] focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 focus:outline-none"
               >
-                <option value="false">Disabled (Manual trigger only until Phase 04)</option>
-                <option value="true">Enabled (Automated publish at scheduled slots)</option>
+                <option value="false">Mati</option>
+                <option value="true">Nyala, sesuai jadwal</option>
               </select>
-              <span className="text-[11px] text-[#52667D] mt-1 block">
-                Kept disabled by default per Phase 02 security requirements.
-              </span>
             </div>
 
             <div>
               <label className="block font-medium text-[#182637] mb-1">
-                Daily Scheduled Slots (Asia/Jakarta)
+                Jam tayang (WIB)
               </label>
               <Input
                 defaultValue={settings.publish_times?.join(", ") ?? "12:00, 15:00, 19:00"}
                 disabled
                 className="h-9 text-xs"
               />
-              <span className="text-[11px] text-[#52667D] mt-1 block">
-                Fixed publication at 12:00 WIB, 15:00 WIB, and 19:00 WIB.
-              </span>
             </div>
 
             <div>
               <label className="block font-medium text-[#182637] mb-1">
-                Max Carousel Slides per Batch
+                Slide maksimal per postingan
               </label>
               <Input
                 defaultValue={settings.max_carousel_slides}
                 disabled
                 className="h-9 text-xs"
               />
-              <span className="text-[11px] text-[#52667D] mt-1 block">
-                Maximum 5 messages per Feed carousel.
-              </span>
             </div>
 
             <div>
               <label className="block font-medium text-[#182637] mb-1">
-                Companion Story Automation
+                Story otomatis
               </label>
               <div className="p-2.5 bg-white/60 border border-white/80 rounded-2xl flex items-center justify-between">
-                <span>Auto-publish Story after Feed</span>
+                <span>Story tayang setelah postingan</span>
                 <span className="font-semibold text-[#2563EB]">
-                  {settings.auto_story_enabled ? "Enabled" : "Disabled"}
+                  {settings.auto_story_enabled ? "Nyala" : "Mati"}
                 </span>
               </div>
             </div>
@@ -256,14 +241,14 @@ async function SettingsContent() {
           <div className="flex items-center gap-2 pb-2 border-b border-white/60">
             <HardDrive className="w-4 h-4 text-[#2563EB]" />
             <h2 className="text-sm font-semibold text-[#182637]">
-              Storage & FIFO Cleanup Targets
+              Penyimpanan Foto
             </h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
               <label className="block font-medium text-[#182637] mb-1">
-                Capacity Threshold
+                Mulai dibersihkan saat terisi
               </label>
               <Input
                 defaultValue={`${settings.storage_capacity_limit_percent}%`}
@@ -271,13 +256,13 @@ async function SettingsContent() {
                 className="h-9 text-xs font-mono"
               />
               <span className="text-[11px] text-[#52667D] mt-1 block">
-                FIFO cleanup triggers automatically when used storage reaches 95%.
+                Foto paling lama dihapus lebih dulu.
               </span>
             </div>
 
             <div>
               <label className="block font-medium text-[#182637] mb-1">
-                FIFO Cleanup Target
+                Dibersihkan sampai tersisa
               </label>
               <Input
                 defaultValue={`${settings.storage_cleanup_target_percent}%`}
@@ -285,7 +270,7 @@ async function SettingsContent() {
                 className="h-9 text-xs font-mono"
               />
               <span className="text-[11px] text-[#52667D] mt-1 block">
-                Oldest published media purged down to 85% capacity. Never deletes pending jobs.
+                Foto fess yang belum tayang tidak akan dihapus.
               </span>
             </div>
           </div>
@@ -294,7 +279,7 @@ async function SettingsContent() {
         <div className="flex justify-end">
           <Button type="submit" variant="primary" size="md">
             <Save className="w-3.5 h-3.5 mr-1.5" />
-            Save Settings
+            Simpan pengaturan
           </Button>
         </div>
       </form>
@@ -304,12 +289,9 @@ async function SettingsContent() {
         <div className="flex items-center gap-2">
           <Share2 className="w-4 h-4 text-[#2563EB]" />
           <h2 className="text-base font-semibold text-[#182637]">
-            Social Integrations & Publishing Channels
+            Akun Instagram & Threads
           </h2>
         </div>
-        <p className="text-xs text-[#52667D]">
-          Live connection statuses, token verification, and channel preferences for Instagram (@bob.fess) and Threads (@bob.fess).
-        </p>
 
         <SocialIntegrationsClient initialSettings={settings} />
       </div>
@@ -325,7 +307,7 @@ export default function AdminSettingsPage() {
     <Suspense
       fallback={
         <div className="p-8 text-center text-sm text-[#52667D]">
-          Loading settings...
+          Memuat pengaturan...
         </div>
       }
     >

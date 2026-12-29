@@ -112,7 +112,7 @@ CRITICAL POLICY & DECISION RULES:
    - "needs_review": For constructive criticism, venting, negative experiences that do not constitute harassment, messages naming identifiable people in a borderline manner, ambiguous context, or sensitive topics. CONSTRUCTIVE CRITICISM OF MR.BOB OR OTHER INSTITUTIONS MUST NEVER BE REJECTED SOLELY FOR BEING NEGATIVE.
    - "rejected": For explicit harassment, threats, bullying, hate speech, SARA/discrimination, sexual violence, pornography, illegal acts, doxxing, phone numbers, or pure commercial/bot spam.
 4. HUMAN REVIEW: If ambiguous or uncertain, set "decision": "needs_review" and "requires_human_review": true.
-5. OUTPUT FORMAT: Respond strictly in valid JSON adhering to the provided JSON Schema, with short_reason written concisely in Indonesian.
+5. OUTPUT FORMAT: Respond strictly in valid JSON adhering to the provided JSON Schema, with short_reason written as one short sentence in everyday Indonesian that a non-technical admin understands. Say specifically what in the message is safe or problematic. Never use technical or English terms such as doxxing, PII, prompt injection, risk level, or category names in short_reason.
 `;
 
 export interface ModerationRequestOptions {

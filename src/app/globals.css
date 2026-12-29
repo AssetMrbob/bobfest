@@ -254,3 +254,61 @@ body {
 a, button {
   -webkit-tap-highlight-color: transparent;
 }
+
+/* Notifikasi admin */
+.review-panel,
+.review-toast {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 1px solid rgba(100, 130, 160, 0.2);
+  border-radius: 24px;
+  background: #ffffff;
+  color: #182637;
+  box-shadow: 0 18px 48px rgba(24, 38, 55, 0.18);
+  opacity: 0;
+  transition: opacity 220ms ease-out, transform 220ms cubic-bezier(0.2, 0.9, 0.3, 1.15), display 220ms, overlay 220ms;
+  transition-behavior: allow-discrete;
+}
+
+.review-panel {
+  width: min(360px, calc(100vw - 32px));
+  max-height: min(480px, 70dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  transform: scale(0.96);
+  transform-origin: top right;
+}
+
+.review-toast {
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  right: 16px;
+  width: min(360px, calc(100vw - 32px));
+  padding: 6px;
+  transform: translateY(-12px);
+}
+
+.review-panel:popover-open,
+.review-toast:popover-open {
+  opacity: 1;
+  transform: none;
+}
+
+@starting-style {
+  .review-panel:popover-open {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  .review-toast:popover-open {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .review-panel,
+  .review-toast {
+    transition: none;
+  }
+}

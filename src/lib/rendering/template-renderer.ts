@@ -1,6 +1,7 @@
 import sharp, { OverlayOptions } from "sharp";
 import { CustomTemplate, BoundingBox, LayerElementConfig } from "@/lib/types/template";
-import { loadParsedFont, measureTextWidth } from "./font-manager";
+import { loadParsedFont } from "./font-manager";
+import { measureTextWidth, splitGraphemes, textToSvgShapes } from "./text-shapes";
 import { Font } from "opentype.js";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { formatPublicationTimestamp } from "./timestamp-formatter";
@@ -72,7 +73,7 @@ export function layoutTextWithGlyphMeasurement(
           if (!currentLine) {
             // Need to break the single long word character by character
             let partial = "";
-            for (const ch of word) {
+            for (const ch of splitGraphemes(word)) {
               const testPartial = partial + ch;
               if (measureTextWidth(font, testPartial, size, letterSpacing) <= box.width) {
                 partial = testPartial;
@@ -91,7 +92,7 @@ export function layoutTextWithGlyphMeasurement(
             } else {
               // Break long word
               let partial = "";
-              for (const ch of word) {
+              for (const ch of splitGraphemes(word)) {
                 const testPartial = partial + ch;
                 if (measureTextWidth(font, testPartial, size, letterSpacing) <= box.width) {
                   partial = testPartial;
@@ -143,9 +144,9 @@ export function layoutTextWithGlyphMeasurement(
 
 async function buildTimestampSvgFragment(
   template: CustomTemplate,
-  primaryFontFamily: string,
+  primaryFont: Font,
   publicationTimestamp?: Date | string | null
-): Promise<{ fontFaceCss: string; textSvg: string }> {
+): Promise<string> {
   const tsBox = template.layout_config.timestamp_box;
   const shouldShowTs =
     template.layout_config.show_timestamp !== false &&
@@ -154,7 +155,7 @@ async function buildTimestampSvgFragment(
     Boolean(publicationTimestamp);
 
   if (!shouldShowTs || !tsBox || !publicationTimestamp) {
-    return { fontFaceCss: "", textSvg: "" };
+    return "";
   }
 
   const formatted = formatPublicationTimestamp(
@@ -162,24 +163,13 @@ async function buildTimestampSvgFragment(
     tsBox.format || "DD MMM YYYY · HH:mm WIB"
   );
 
-  let tsFontFamily = tsBox.font_family || primaryFontFamily;
-  let fontFaceCss = "";
-
-  if (tsBox.font_file_path && tsBox.font_file_path !== template.font_file_path) {
-    const loaded = await loadParsedFont(tsBox.font_file_path);
-    tsFontFamily = loaded.fontFamily;
-    const tsFontBase64 = loaded.fontBuffer.toString("base64");
-    fontFaceCss = `
-      @font-face {
-        font-family: '${escapeXml(tsFontFamily)}';
-        src: url('data:font/truetype;charset=utf-8;base64,${tsFontBase64}') format('truetype');
-        font-weight: ${tsBox.font_weight || "500"};
-        font-style: normal;
-      }`;
-  }
+  const font =
+    tsBox.font_file_path && tsBox.font_file_path !== template.font_file_path
+      ? (await loadParsedFont(tsBox.font_file_path)).font
+      : primaryFont;
 
   const align = tsBox.align || "right";
-  const textAnchor = align === "right" ? "end" : align === "center" ? "middle" : "start";
+  const anchor = align === "right" ? "end" : align === "center" ? "middle" : "start";
   const anchorX =
     align === "right"
       ? tsBox.x + tsBox.width
@@ -188,23 +178,16 @@ async function buildTimestampSvgFragment(
       : tsBox.x;
 
   const fontSize = tsBox.font_size || Math.min(24, Math.max(14, Math.round(tsBox.height * 0.6)));
-  const fontWeight = tsBox.font_weight || "500";
   const textColor = tsBox.text_color || template.text_color || "#525252";
   const opacity = tsBox.opacity ?? 0.75;
   const baselineY = tsBox.y + Math.min(fontSize, Math.round(tsBox.height * 0.8));
 
-  const textSvg = `<text x="${anchorX}" y="${baselineY}" text-anchor="${textAnchor}" font-family="'${escapeXml(
-    tsFontFamily
-  )}', sans-serif" font-size="${fontSize}px" font-weight="${escapeXml(
-    fontWeight
-  )}" fill="${escapeXml(textColor)}" opacity="${opacity}">${escapeXml(formatted)}</text>`;
-
-  return { fontFaceCss, textSvg };
+  return textToSvgShapes(font, formatted, { x: anchorX, y: baselineY, fontSize, fill: textColor, opacity, anchor });
 }
 
 /**
  * Generates an SVG string representation of dynamic confession text over a template
- * with embedded base64 font for 100% deterministic font rendering.
+ * with every glyph drawn as a vector path, so output never depends on fonts installed on the server.
  */
 export async function generateTextOverlaySvg(
   message: string,
@@ -219,8 +202,7 @@ export async function generateTextOverlaySvg(
   const { message_box, recipient_box, code_box, show_recipient, show_code, show_slide_number } =
     template.layout_config;
 
-  const { font, fontBuffer, fontFamily } = await loadParsedFont(template.font_file_path);
-  const fontBase64 = fontBuffer.toString("base64");
+  const { font } = await loadParsedFont(template.font_file_path);
 
   const isMessageVisible = message_box && message_box.visible !== false && Boolean(message && message.trim().length > 0);
   let textLayout: TextLayoutResult = {
@@ -230,7 +212,7 @@ export async function generateTextOverlaySvg(
     totalHeight: 0,
     fits: true,
   };
-  let tspans = "";
+  let messageSvg = "";
 
   if (isMessageVisible) {
     textLayout = layoutTextWithGlyphMeasurement(
@@ -253,10 +235,18 @@ export async function generateTextOverlaySvg(
     }
 
     // Generate SVG lines
-    tspans = textLayout.lines
+    messageSvg = textLayout.lines
       .map((line, idx) => {
         const y = startY + (idx + 1) * textLayout.lineHeight;
-        return `<tspan x="${message_box.x}" y="${y}">${escapeXml(line)}</tspan>`;
+        return line
+          ? textToSvgShapes(font, line, {
+              x: message_box.x,
+              y,
+              fontSize: textLayout.fontSize,
+              fill: template.text_color,
+              letterSpacing: template.letter_spacing,
+            })
+          : "";
       })
       .join("\n");
   }
@@ -264,11 +254,13 @@ export async function generateTextOverlaySvg(
   const shouldShowRecipient =
     show_recipient !== false && recipient && recipient_box && recipient_box.visible !== false;
   const recipientSvg = shouldShowRecipient
-    ? `<text x="${recipient_box.x}" y="${recipient_box.y + Math.min(35, recipient_box.height)}" font-family="'${escapeXml(
-        fontFamily
-      )}', sans-serif" font-size="${Math.min(28, Math.round(recipient_box.height * 0.7))}px" font-weight="600" fill="${escapeXml(
-        template.text_color
-      )}" opacity="0.85">To: ${escapeXml(recipient)}</text>`
+    ? textToSvgShapes(font, `To: ${recipient}`, {
+        x: recipient_box.x,
+        y: recipient_box.y + Math.min(35, recipient_box.height),
+        fontSize: Math.min(28, Math.round(recipient_box.height * 0.7)),
+        fill: template.text_color,
+        opacity: 0.85,
+      })
     : "";
 
   const shouldShowCode =
@@ -276,42 +268,23 @@ export async function generateTextOverlaySvg(
   const slidePart =
     show_slide_number !== false && slideOrder ? ` · SLIDE ${slideOrder}/2` : "";
   const codeSvg = shouldShowCode
-    ? `<text x="${code_box.x}" y="${code_box.y + Math.min(25, code_box.height)}" font-family="monospace, sans-serif" font-size="${Math.min(
-        20,
-        Math.round(code_box.height * 0.6)
-      )}px" font-weight="600" fill="${escapeXml(
-        template.text_color
-      )}" opacity="0.55">REF: ${escapeXml(publicCode)}${slidePart}</text>`
+    ? textToSvgShapes(font, `REF: ${publicCode}${slidePart}`, {
+        x: code_box.x,
+        y: code_box.y + Math.min(25, code_box.height),
+        fontSize: Math.min(20, Math.round(code_box.height * 0.6)),
+        fill: template.text_color,
+        opacity: 0.55,
+      })
     : "";
 
-  const tsFragment = await buildTimestampSvgFragment(template, fontFamily, publicationTimestamp);
+  const tsFragment = await buildTimestampSvgFragment(template, font, publicationTimestamp);
 
   const svg = `
 <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <style>
-      @font-face {
-        font-family: '${escapeXml(fontFamily)}';
-        src: url('data:font/truetype;charset=utf-8;base64,${fontBase64}') format('truetype');
-        font-weight: ${template.font_weight || "normal"};
-        font-style: normal;
-      }${tsFragment.fontFaceCss}
-      .message-text {
-        font-family: '${escapeXml(fontFamily)}', sans-serif;
-        font-size: ${textLayout.fontSize}px;
-        font-weight: ${template.font_weight || "500"};
-        fill: ${escapeXml(template.text_color)};
-        letter-spacing: ${template.letter_spacing}px;
-        text-anchor: start;
-      }
-    </style>
-  </defs>
   ${recipientSvg}
-  <text class="message-text">
-    ${tspans}
-  </text>
+  ${messageSvg}
   ${codeSvg}
-  ${tsFragment.textSvg}
+  ${tsFragment}
 </svg>
   `.trim();
 

@@ -11,17 +11,17 @@ import {
   Palette,
   Settings,
   ExternalLink,
-  ShieldAlert,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ReviewCountBadge } from "./review-alerts";
 
 const NAV_ITEMS = [
-  { label: "Overview", href: "/admin", icon: LayoutDashboard },
-  { label: "Inbox", href: "/admin/inbox", icon: Inbox },
-  { label: "Publishing Queue", href: "/admin/queue", icon: Clock },
-  { label: "Published", href: "/admin/published", icon: CheckCircle },
-  { label: "Templates", href: "/admin/templates", icon: Palette },
-  { label: "Settings", href: "/admin/settings", icon: Settings },
+  { label: "Ringkasan", href: "/admin", icon: LayoutDashboard },
+  { label: "Fess Masuk", href: "/admin/inbox", icon: Inbox },
+  { label: "Antrean Tayang", href: "/admin/queue", icon: Clock },
+  { label: "Sudah Tayang", href: "/admin/published", icon: CheckCircle },
+  { label: "Template", href: "/admin/templates", icon: Palette },
+  { label: "Pengaturan", href: "/admin/settings", icon: Settings },
 ];
 
 export function AdminSidebar() {
@@ -57,6 +57,7 @@ export function AdminSidebar() {
             >
               <Icon className="w-4 h-4 shrink-0" />
               <span>{item.label}</span>
+              {item.href === "/admin/inbox" && <ReviewCountBadge className="ml-auto" />}
             </Link>
           );
         })}
@@ -64,10 +65,6 @@ export function AdminSidebar() {
 
       {/* Portal Status & Public Link */}
       <div className="p-4 border-t border-white/60 space-y-3">
-        <div className="flex items-start gap-2 p-2.5 bg-white/55 border border-white/75 rounded-2xl text-[11px] text-[#52667D]">
-          <ShieldAlert className="w-3.5 h-3.5 shrink-0 text-[#2563EB] mt-0.5" />
-          <span>Protected Portal · Supabase Auth & RLS</span>
-        </div>
         <Link
           href="/"
           className="flex items-center justify-between text-xs font-medium text-[#52667D] hover:text-[#182637] px-2.5 py-1.5 rounded-xl hover:bg-white/50 transition-colors"

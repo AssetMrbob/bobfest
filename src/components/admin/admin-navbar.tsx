@@ -5,15 +5,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X, ExternalLink, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ReviewBell } from "./review-alerts";
 import { signOutAdmin } from "@/app/admin/actions";
 
 const NAV_ITEMS = [
-  { label: "Overview", href: "/admin" },
-  { label: "Inbox", href: "/admin/inbox" },
-  { label: "Publishing Queue", href: "/admin/queue" },
-  { label: "Published", href: "/admin/published" },
-  { label: "Templates", href: "/admin/templates" },
-  { label: "Settings", href: "/admin/settings" },
+  { label: "Ringkasan", href: "/admin" },
+  { label: "Fess Masuk", href: "/admin/inbox" },
+  { label: "Antrean Tayang", href: "/admin/queue" },
+  { label: "Sudah Tayang", href: "/admin/published" },
+  { label: "Template", href: "/admin/templates" },
+  { label: "Pengaturan", href: "/admin/settings" },
 ];
 
 export function AdminNavbar() {
@@ -31,7 +32,7 @@ export function AdminNavbar() {
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="md:hidden w-10 h-10 -ml-1 flex items-center justify-center text-[#52667D] hover:text-[#182637] hover:bg-white/60 rounded-full transition-colors cursor-pointer"
-              aria-label="Toggle navigation menu"
+              aria-label="Buka menu"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -44,6 +45,7 @@ export function AdminNavbar() {
           </div>
 
           <div className="flex items-center gap-2 text-xs">
+            <ReviewBell />
             <form action={signOutAdmin}>
               <button
                 type="submit"

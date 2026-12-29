@@ -106,7 +106,7 @@ async function runTimestampTests() {
       pubTime
     );
     assert(svgRes.svg.includes("05 Des 2026 · 15:00 WIB"), "SVG includes formatted Asia/Jakarta timestamp");
-    assert(svgRes.svg.includes('text-anchor="end"'), "Right alignment renders text-anchor='end'");
+    assert(!svgRes.svg.includes("<text") && !svgRes.svg.includes("NaN"), "Text is drawn as shapes, never as font-dependent <text>");
     assert(svgRes.svg.includes('opacity="0.85"'), "Timestamp opacity is applied");
     assert(svgRes.svg.includes('fill="#2563EB"'), "Timestamp color is applied");
 

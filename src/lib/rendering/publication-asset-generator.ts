@@ -6,6 +6,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { downloadAndValidateSlideImage } from "@/lib/storage/media-resolver";
 import { CustomTemplate } from "@/lib/types/template";
 import { loadParsedFont } from "./font-manager";
+import { findUndrawableLetters } from "./text-shapes";
 import {
   layoutTextWithGlyphMeasurement,
   renderFeedSlideJpeg,
@@ -199,6 +200,13 @@ export async function generateAndPersistPublicationAssets(params: {
 
     if (isMessageVisible) {
       const { font } = await loadParsedFont(chosenTemplate.font_file_path);
+      const undrawable = findUndrawableLetters(font, s.message);
+      if (undrawable.length > 0) {
+        return {
+          success: false,
+          validationError: `Slide ${s.slide_order} memakai huruf yang belum bisa digambar (${undrawable.slice(0, 8).join(" ")}).`,
+        };
+      }
       const layout = layoutTextWithGlyphMeasurement(
         font,
         s.message,

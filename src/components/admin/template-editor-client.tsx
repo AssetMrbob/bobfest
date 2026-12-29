@@ -536,7 +536,8 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
         showToast("error", errMsg);
       }
     } catch (err) {
-      const errMsg = (err as Error).message || "Gagal menyimpan. Coba lagi.";
+      console.error("Template save failed:", err);
+      const errMsg = "Gagal menyimpan. Coba lagi.";
       setSaveStatus(errMsg);
       showToast("error", "Gagal menyimpan. Coba lagi.");
     } finally {
@@ -831,16 +832,16 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
   };
 
   const layerList: Array<{ key: LayerKey; label: string; icon: React.ReactNode }> = [
-    { key: "message_box", label: "Message Text Box", icon: <Type className="w-3.5 h-3.5" /> },
-    { key: "media_box", label: "Media / Photo Area", icon: <ImageIcon className="w-3.5 h-3.5" /> },
-    { key: "recipient_box", label: "Recipient Header", icon: <Layers className="w-3.5 h-3.5" /> },
-    { key: "timestamp_box", label: "Publication Timestamp", icon: <Clock className="w-3.5 h-3.5" /> },
-    { key: "code_box", label: "Code & Slide Number", icon: <Layers className="w-3.5 h-3.5" /> },
+    { key: "message_box", label: "Isi fess", icon: <Type className="w-3.5 h-3.5" /> },
+    { key: "media_box", label: "Foto", icon: <ImageIcon className="w-3.5 h-3.5" /> },
+    { key: "recipient_box", label: "Nama penerima", icon: <Layers className="w-3.5 h-3.5" /> },
+    { key: "timestamp_box", label: "Waktu tayang", icon: <Clock className="w-3.5 h-3.5" /> },
+    { key: "code_box", label: "Kode dan nomor slide", icon: <Layers className="w-3.5 h-3.5" /> },
     ...(currentTemplate.category === "story"
       ? [
           {
             key: "story_feed_box" as LayerKey,
-            label: "Story Feed Slide Area",
+            label: "Gambar postingan di Story",
             icon: <ImageIcon className="w-3.5 h-3.5" />,
           },
         ]
@@ -854,15 +855,9 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-lg font-bold tracking-tight text-[#182637]">
-              Template Studio WYSIWYG
+              Template
             </h1>
-            <span className="text-[10px] bg-[#2563EB]/12 text-[#2563EB] px-2.5 py-0.5 rounded-full font-mono font-semibold">
-              Unified Server Engine
-            </span>
           </div>
-          <p className="text-xs font-medium text-[#52667D]">
-            Canva-like visual layout editor dengan authoritative server-side JPEG rendering pipeline.
-          </p>
         </div>
 
         {/* Action Controls */}
@@ -872,7 +867,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
             <button
               onClick={undo}
               disabled={historyIndex < 0}
-              title="Undo (Ctrl+Z)"
+              title="Urungkan"
               className="p-1.5 rounded hover:bg-white text-[#4B5563] disabled:opacity-30 disabled:hover:bg-transparent"
             >
               <Undo2 className="w-3.5 h-3.5" />
@@ -880,7 +875,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
             <button
               onClick={redo}
               disabled={historyIndex >= history.length - 1}
-              title="Redo (Ctrl+Y)"
+              title="Ulangi"
               className="p-1.5 rounded hover:bg-white text-[#4B5563] disabled:opacity-30 disabled:hover:bg-transparent"
             >
               <Redo2 className="w-3.5 h-3.5" />
@@ -892,10 +887,10 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
             variant="outline"
             onClick={resetToSaved}
             className="text-xs h-8"
-            title="Reset to saved configuration"
+            title="Kembalikan ke yang tersimpan"
           >
             <RotateCcw className="w-3.5 h-3.5 mr-1" />
-            Reset
+            Kembalikan
           </Button>
 
           {/* Tab Switcher */}
@@ -908,7 +903,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                   : "text-[#6B7280] hover:text-[#171717]"
               }`}
             >
-              Interactive Canvas
+              Atur
             </button>
             <button
               onClick={() => setActiveTab("final_preview")}
@@ -919,7 +914,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
               }`}
             >
               <Eye className="w-3.5 h-3.5" />
-              Final Production Preview
+              Hasil akhir
             </button>
           </div>
 
@@ -963,7 +958,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
             type="button"
             onClick={() => setToast(null)}
             className="p-0.5 rounded hover:bg-black/5 cursor-pointer"
-            aria-label="Close notification"
+            aria-label="Tutup"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -998,7 +993,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[#171717] uppercase tracking-wider flex items-center gap-1.5">
                 <Layers3 className="w-3.5 h-3.5 text-[#2563EB]" />
-                Template Presets
+                Pilihan template
               </span>
               <span className="text-[10px] text-[#737373] font-mono">
                 {currentTemplate.dimensions.width}×{currentTemplate.dimensions.height}
@@ -1028,14 +1023,14 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
             </div>
           </div>
 
-          {/* Visual Canvas Layers Panel */}
+          {/* Visual Bagian gambar Panel */}
           <div className="bg-white border border-[#E5E7EB] rounded-xl p-3.5 space-y-3 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[#171717] uppercase tracking-wider flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-[#2563EB]" />
-                Canvas Layers
+                Bagian gambar
               </span>
-              <span className="text-[10px] text-[#737373]">Click to inspect</span>
+              <span className="text-[10px] text-[#737373]">Klik untuk mengatur</span>
             </div>
 
             <div className="space-y-1.5">
@@ -1071,7 +1066,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                           toggleLayerVisibility(layer.key);
                         }}
                         className="p-1 hover:text-[#171717] text-[#9CA3AF]"
-                        title={isVisible ? "Hide Layer" : "Show Layer"}
+                        title={isVisible ? "Sembunyikan" : "Tampilkan"}
                       >
                         {isVisible ? (
                           <Eye className="w-3.5 h-3.5 text-[#2563EB]" />
@@ -1088,7 +1083,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                           toggleLayerLock(layer.key);
                         }}
                         className="p-1 hover:text-[#171717] text-[#9CA3AF]"
-                        title={isLocked ? "Unlock Layer" : "Lock Layer"}
+                        title={isLocked ? "Buka kunci" : "Kunci"}
                       >
                         {isLocked ? (
                           <Lock className="w-3.5 h-3.5 text-[#DC2626]" />
@@ -1158,7 +1153,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                 {/* Fit Mode for Media */}
                 {(selectedLayer === "media_box" || selectedLayer === "story_feed_box") && (
                   <div className="pt-1">
-                    <label className="text-[10px] text-[#737373] block mb-0.5">Fit Mode</label>
+                    <label className="text-[10px] text-[#737373] block mb-0.5">Cara foto dipasang</label>
                     <select
                       value={currentTemplate.layout_config[selectedLayer]?.fitMode || "cover"}
                       onChange={(e) =>
@@ -1168,8 +1163,8 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                       }
                       className="w-full h-7 px-2 bg-[#FAFAFA] border border-[#E5E7EB] rounded text-xs"
                     >
-                      <option value="cover">Cover (Fill & Crop)</option>
-                      <option value="contain">Contain (Preserve Aspect Ratio)</option>
+                      <option value="cover">Penuhi kotak, foto terpotong</option>
+                      <option value="contain">Foto utuh</option>
                     </select>
                   </div>
                 )}
@@ -1183,11 +1178,11 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                   return (
                     <div className="pt-2 border-t border-[#E5E7EB] space-y-2.5">
                       <span className="text-[11px] font-semibold text-[#171717] block">
-                        Publication Timestamp Styling
+                        Tampilan waktu tayang
                       </span>
 
                       <div>
-                        <label className="text-[10px] text-[#737373] block mb-0.5">Format Preset</label>
+                        <label className="text-[10px] text-[#737373] block mb-0.5">Bentuk tanggal</label>
                         <select
                           value={tsBox.format || "DD MMM YYYY · HH:mm WIB"}
                           onChange={(e) =>
@@ -1205,7 +1200,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
 
                       <div className="grid grid-cols-3 gap-1.5">
                         <div>
-                          <label className="text-[10px] text-[#737373] block mb-0.5">Size (px)</label>
+                          <label className="text-[10px] text-[#737373] block mb-0.5">Ukuran</label>
                           <Input
                             type="number"
                             value={tsBox.font_size || 22}
@@ -1216,20 +1211,20 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                           />
                         </div>
                         <div>
-                          <label className="text-[10px] text-[#737373] block mb-0.5">Weight</label>
+                          <label className="text-[10px] text-[#737373] block mb-0.5">Tebal</label>
                           <select
                             value={tsBox.font_weight || "500"}
                             onChange={(e) => updateTs({ font_weight: e.target.value })}
                             className="w-full h-7 px-1 bg-[#FAFAFA] border border-[#E5E7EB] rounded text-xs"
                           >
-                            <option value="400">Regular</option>
-                            <option value="500">Medium</option>
-                            <option value="600">SemiBold</option>
-                            <option value="700">Bold</option>
+                            <option value="400">Biasa</option>
+                            <option value="500">Sedang</option>
+                            <option value="600">Agak tebal</option>
+                            <option value="700">Tebal</option>
                           </select>
                         </div>
                         <div>
-                          <label className="text-[10px] text-[#737373] block mb-0.5">Opacity</label>
+                          <label className="text-[10px] text-[#737373] block mb-0.5">Kepekatan</label>
                           <Input
                             type="number"
                             step="0.05"
@@ -1248,7 +1243,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
 
                       <div className="grid grid-cols-2 gap-1.5">
                         <div>
-                          <label className="text-[10px] text-[#737373] block mb-0.5">Text Color</label>
+                          <label className="text-[10px] text-[#737373] block mb-0.5">Warna tulisan</label>
                           <div className="flex items-center gap-1">
                             <input
                               type="color"
@@ -1265,7 +1260,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                         </div>
 
                         <div>
-                          <label className="text-[10px] text-[#737373] block mb-0.5">Alignment</label>
+                          <label className="text-[10px] text-[#737373] block mb-0.5">Rata</label>
                           <div className="grid grid-cols-3 gap-1">
                             {(["left", "center", "right"] as const).map((alignOpt) => (
                               <button
@@ -1287,19 +1282,19 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
 
                       <div>
                         <label className="text-[10px] text-[#737373] block mb-0.5">
-                          Font Family (Timestamp)
+                          Jenis huruf
                         </label>
                         <Input
                           value={tsBox.font_family || currentTemplate.font_family}
                           onChange={(e) => updateTs({ font_family: e.target.value })}
-                          placeholder="Default: inherits template font"
+                          placeholder="Sama dengan template"
                           className="h-7 text-xs px-2"
                         />
                       </div>
 
                       <div>
                         <label className="text-[10px] text-[#737373] block mb-0.5">
-                          Preview Sample Timestamp (Editor Only)
+                          Contoh waktu
                         </label>
                         <select
                           value={sampleTimestamp}
@@ -1322,19 +1317,19 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
           <div className="bg-white border border-[#E5E7EB] rounded-xl p-3.5 space-y-3 shadow-sm text-xs">
             <span className="text-xs font-bold text-[#171717] uppercase tracking-wider flex items-center gap-1.5">
               <Type className="w-3.5 h-3.5 text-[#2563EB]" />
-              Typography Rules (Left Aligned)
+              Tulisan
             </span>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-[11px] text-[#737373] block mb-1">Font Family</label>
+                <label className="text-[11px] text-[#737373] block mb-1">Jenis huruf</label>
                 <div className="font-mono text-xs p-1.5 bg-[#FAFAFA] border border-[#E5E7EB] rounded truncate">
                   {currentTemplate.font_family}
                 </div>
               </div>
 
               <div>
-                <label className="text-[11px] text-[#737373] block mb-1">Upload TTF/OTF (Max 10MB)</label>
+                <label className="text-[11px] text-[#737373] block mb-1">Unggah huruf (maks. 10 MB)</label>
                 <div className="flex items-center gap-1">
                   <label className="flex-1 flex items-center justify-center gap-1.5 h-8 px-2 bg-[#F3F4F6] border border-[#E5E7EB] rounded cursor-pointer hover:bg-[#E5E7EB] text-[11px]">
                     <Upload className="w-3 h-3 text-[#2563EB]" />
@@ -1342,8 +1337,8 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                       {isUploading && uploadingAssetType === "font"
                         ? `${uploadProgress}%`
                         : currentTemplate.font_file_path
-                        ? "Replace Font"
-                        : "Custom Font"}
+                        ? "Ganti huruf"
+                        : "Pilih huruf"}
                     </span>
                     <input
                       type="file"
@@ -1359,7 +1354,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                       onClick={() => handleRemoveAsset("font")}
                       disabled={isUploading}
                       className="h-8 w-8 flex items-center justify-center rounded border border-[#E5E7EB] text-[#737373] hover:text-[#DC2626] hover:bg-[#FEF2F2] cursor-pointer"
-                      title="Remove Custom Font"
+                      title="Hapus huruf"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -1376,7 +1371,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
 
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="text-[10px] text-[#737373] block mb-0.5">Min Size (px)</label>
+                <label className="text-[10px] text-[#737373] block mb-0.5">Ukuran terkecil</label>
                 <Input
                   type="number"
                   value={currentTemplate.font_size_min}
@@ -1387,7 +1382,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                 />
               </div>
               <div>
-                <label className="text-[10px] text-[#737373] block mb-0.5">Max Size (px)</label>
+                <label className="text-[10px] text-[#737373] block mb-0.5">Ukuran terbesar</label>
                 <Input
                   type="number"
                   value={currentTemplate.font_size_max}
@@ -1398,7 +1393,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                 />
               </div>
               <div>
-                <label className="text-[10px] text-[#737373] block mb-0.5">Line Height</label>
+                <label className="text-[10px] text-[#737373] block mb-0.5">Jarak baris</label>
                 <Input
                   type="number"
                   step="0.05"
@@ -1413,7 +1408,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
 
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="text-[10px] text-[#737373] block mb-0.5">Color</label>
+                <label className="text-[10px] text-[#737373] block mb-0.5">Warna</label>
                 <div className="flex items-center gap-1.5">
                   <input
                     type="color"
@@ -1428,7 +1423,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
               </div>
 
               <div>
-                <label className="text-[10px] text-[#737373] block mb-0.5">Letter Spacing</label>
+                <label className="text-[10px] text-[#737373] block mb-0.5">Jarak huruf</label>
                 <Input
                   type="number"
                   step="0.5"
@@ -1441,7 +1436,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
               </div>
 
               <div>
-                <label className="text-[10px] text-[#737373] block mb-0.5">Vertical Align</label>
+                <label className="text-[10px] text-[#737373] block mb-0.5">Posisi tulisan</label>
                 <select
                   value={currentTemplate.vertical_align}
                   onChange={(e) =>
@@ -1449,9 +1444,9 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                   }
                   className="w-full h-7 px-1.5 bg-[#FAFAFA] border border-[#E5E7EB] rounded text-xs"
                 >
-                  <option value="top">Top</option>
-                  <option value="middle">Middle</option>
-                  <option value="bottom">Bottom</option>
+                  <option value="top">Atas</option>
+                  <option value="middle">Tengah</option>
+                  <option value="bottom">Bawah</option>
                 </select>
               </div>
             </div>
@@ -1461,12 +1456,12 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
           <div className="bg-white border border-[#E5E7EB] rounded-xl p-3.5 space-y-2.5 shadow-sm text-xs">
             <span className="text-xs font-bold text-[#171717] uppercase tracking-wider flex items-center gap-1.5">
               <ImageIcon className="w-3.5 h-3.5 text-[#2563EB]" />
-              Background & Transparent Overlay
+              Latar dan hiasan
             </span>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-[11px] text-[#737373] block mb-1">Background (Max 10MB)</label>
+                <label className="text-[11px] text-[#737373] block mb-1">Latar (maks. 10 MB)</label>
                 <div className="flex items-center gap-1">
                   <label className="flex-1 flex items-center justify-center gap-1.5 h-8 px-2 bg-[#F3F4F6] border border-[#E5E7EB] rounded cursor-pointer hover:bg-[#E5E7EB] text-[11px]">
                     <Upload className="w-3 h-3 text-[#2563EB]" />
@@ -1474,8 +1469,8 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                       {isUploading && uploadingAssetType === "background"
                         ? `${uploadProgress}%`
                         : currentTemplate.background_storage_path
-                        ? "Replace BG"
-                        : "Upload BG"}
+                        ? "Ganti latar"
+                        : "Unggah latar"}
                     </span>
                     <input
                       type="file"
@@ -1491,7 +1486,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                       onClick={() => handleRemoveAsset("background")}
                       disabled={isUploading}
                       className="h-8 w-8 flex items-center justify-center rounded border border-[#E5E7EB] text-[#737373] hover:text-[#DC2626] hover:bg-[#FEF2F2] cursor-pointer"
-                      title="Remove Background"
+                      title="Hapus latar"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -1506,7 +1501,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
               </div>
 
               <div>
-                <label className="text-[11px] text-[#737373] block mb-1">Overlay PNG (Max 10MB)</label>
+                <label className="text-[11px] text-[#737373] block mb-1">Hiasan (maks. 10 MB)</label>
                 <div className="flex items-center gap-1">
                   <label className="flex-1 flex items-center justify-center gap-1.5 h-8 px-2 bg-[#F3F4F6] border border-[#E5E7EB] rounded cursor-pointer hover:bg-[#E5E7EB] text-[11px]">
                     <Upload className="w-3 h-3 text-[#2563EB]" />
@@ -1514,8 +1509,8 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                       {isUploading && uploadingAssetType === "overlay"
                         ? `${uploadProgress}%`
                         : currentTemplate.overlay_storage_path
-                        ? "Replace PNG"
-                        : "Upload PNG"}
+                        ? "Ganti hiasan"
+                        : "Unggah hiasan"}
                     </span>
                     <input
                       type="file"
@@ -1531,7 +1526,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                       onClick={() => handleRemoveAsset("overlay")}
                       disabled={isUploading}
                       className="h-8 w-8 flex items-center justify-center rounded border border-[#E5E7EB] text-[#737373] hover:text-[#DC2626] hover:bg-[#FEF2F2] cursor-pointer"
-                      title="Remove Overlay"
+                      title="Hapus hiasan"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -1569,7 +1564,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
             <div className="flex items-center gap-3">
               <span className="text-xs font-semibold text-[#171717] flex items-center gap-1.5">
                 <Move className="w-3.5 h-3.5 text-[#2563EB]" />
-                {activeTab === "editor" ? "Interactive Canvas" : "Production JPEG Preview"}
+                {activeTab === "editor" ? "Atur" : "Hasil akhir"}
               </span>
 
               {activeTab === "editor" && (
@@ -1580,7 +1575,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                     onChange={(e) => setShowGuides(e.target.checked)}
                     className="rounded text-[#2563EB]"
                   />
-                  <span>Show Guides & Bounds</span>
+                  <span>Tampilkan garis bantu</span>
                 </label>
               )}
             </div>
@@ -1592,7 +1587,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                   <button
                     onClick={() => setZoomLevel((z) => Math.max(0.15, z - 0.04))}
                     className="p-1 rounded hover:bg-white text-[#4B5563]"
-                    title="Zoom Out"
+                    title="Perkecil"
                   >
                     <ZoomOut className="w-3 h-3" />
                   </button>
@@ -1602,14 +1597,14 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                   <button
                     onClick={() => setZoomLevel((z) => Math.min(0.5, z + 0.04))}
                     className="p-1 rounded hover:bg-white text-[#4B5563]"
-                    title="Zoom In"
+                    title="Perbesar"
                   >
                     <ZoomIn className="w-3 h-3" />
                   </button>
                   <button
                     onClick={() => setZoomLevel(0.26)}
                     className="p-1 rounded hover:bg-white text-[#4B5563]"
-                    title="Fit to Canvas"
+                    title="Paskan ke layar"
                   >
                     <Maximize2 className="w-3 h-3" />
                   </button>
@@ -1626,7 +1621,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                     className="text-xs h-7"
                   >
                     <Sparkles className="w-3 h-3 mr-1 text-[#2563EB]" />
-                    {isRendering ? "Rendering..." : "Re-render JPEG"}
+                    {isRendering ? "Membuat gambar..." : "Buat ulang gambar"}
                   </Button>
                   <Button
                     size="sm"
@@ -1636,7 +1631,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                     className="text-xs h-7"
                   >
                     <Download className="w-3 h-3 mr-1" />
-                    Download JPEG
+                    Unduh gambar
                   </Button>
                 </>
               )}
@@ -1648,7 +1643,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
             <div className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-xl text-xs text-[#DC2626] flex items-start gap-2">
               <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
               <div>
-                <span className="font-semibold block">Typography Auto-fit Validation Alert:</span>
+                <span className="font-semibold block">Tulisannya tidak muat:</span>
                 <span>{overflowMessage}</span>
               </div>
             </div>
@@ -1763,7 +1758,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                       } flex items-center justify-center text-center p-2`}
                     >
                       <span className="text-[10px] text-[#7C3AED] font-mono font-medium">
-                        Embedded Feed Slide Area (
+                        Gambar postingan (
                         {currentTemplate.layout_config.story_feed_box.width}×
                         {currentTemplate.layout_config.story_feed_box.height}px)
                       </span>
@@ -1992,19 +1987,19 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                   <div className="flex flex-col items-center gap-3 p-12 text-[#2563EB]">
                     <div className="w-8 h-8 border-3 border-[#2563EB] border-t-transparent rounded-full animate-spin" />
                     <span className="text-xs font-medium">
-                      Server-side Sharp glyph rendering in progress...
+                      Membuat gambar...
                     </span>
                   </div>
                 ) : renderError ? (
                   <div className="p-6 bg-white border border-[#FECACA] rounded-xl text-center space-y-2 max-w-md">
                     <AlertCircle className="w-8 h-8 text-[#DC2626] mx-auto" />
-                    <div className="text-xs font-bold text-[#DC2626]">Render Error</div>
+                    <div className="text-xs font-bold text-[#DC2626]">Gambar gagal dibuat</div>
                     <div className="text-xs text-[#737373]">{renderError}</div>
                   </div>
                 ) : renderedFeedJpeg ? (
                   <div className="space-y-2 flex flex-col items-center">
                     <span className="text-[11px] font-semibold text-[#171717] bg-white px-2.5 py-0.5 rounded shadow-sm border border-[#E5E7EB]">
-                      Authoritative Feed JPEG (1080×1350)
+                      Gambar postingan
                     </span>
                     <img
                       src={renderedFeedJpeg}
@@ -2048,34 +2043,34 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[#171717] uppercase tracking-wider flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-[#2563EB]" />
-                Preview & Testing Presets
+                Coba dengan contoh
               </span>
 
               <div className="flex items-center gap-1.5">
-                <span className="text-[11px] text-[#6B7280]">Message Length:</span>
+                <span className="text-[11px] text-[#6B7280]">Panjang fess:</span>
                 <button
                   onClick={() => setSampleMessage(presets.short)}
                   className="px-2 py-0.5 bg-[#F3F4F6] rounded hover:bg-[#E5E7EB] text-[10px]"
                 >
-                  Short
+                  Pendek
                 </button>
                 <button
                   onClick={() => setSampleMessage(presets.medium)}
                   className="px-2 py-0.5 bg-[#F3F4F6] rounded hover:bg-[#E5E7EB] text-[10px]"
                 >
-                  Medium
+                  Sedang
                 </button>
                 <button
                   onClick={() => setSampleMessage(presets.long)}
                   className="px-2 py-0.5 bg-[#F3F4F6] rounded hover:bg-[#E5E7EB] text-[10px]"
                 >
-                  Long
+                  Panjang
                 </button>
                 <button
                   onClick={() => setSampleMessage(presets.chars500)}
                   className="px-2 py-0.5 bg-[#EFF6FF] text-[#2563EB] font-semibold rounded hover:bg-[#DBEAFE] text-[10px]"
                 >
-                  500 Chars
+                  500 huruf
                 </button>
               </div>
             </div>
@@ -2083,7 +2078,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               <div className="md:col-span-2">
                 <label className="text-[11px] text-[#737373] block mb-1">
-                  Editable Sample Message ({sampleMessage.length}/500 chars)
+                  Contoh isi ({sampleMessage.length}/500 huruf)
                 </label>
                 <textarea
                   rows={2}
@@ -2094,7 +2089,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
               </div>
 
               <div>
-                <label className="text-[11px] text-[#737373] block mb-1">Sample Recipient</label>
+                <label className="text-[11px] text-[#737373] block mb-1">Contoh penerima</label>
                 <Input
                   value={sampleRecipient}
                   onChange={(e) => setSampleRecipient(e.target.value)}
@@ -2104,7 +2099,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
 
               <div>
                 <label className="text-[11px] text-[#737373] block mb-1">
-                  Slide Preview (1 or 2 slides)
+                  Jumlah slide
                 </label>
                 <div className="flex items-center gap-1">
                   <button
@@ -2118,7 +2113,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                         : "bg-[#FAFAFA] text-[#6B7280] border-[#E5E7EB]"
                     }`}
                   >
-                    Single Slide
+                    1 slide
                   </button>
                   <button
                     onClick={() => setSampleSlideCount(2)}
@@ -2128,7 +2123,7 @@ export function TemplateEditorClient({ initialTemplates }: TemplateEditorProps) 
                         : "bg-[#FAFAFA] text-[#6B7280] border-[#E5E7EB]"
                     }`}
                   >
-                    2 Slides
+                    2 slide
                   </button>
                 </div>
               </div>

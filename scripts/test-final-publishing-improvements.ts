@@ -128,6 +128,10 @@ async function main() {
     resolveInstagramCaption({ batchCaption: null, configuredDefaultCaption: null }),
     BUILT_IN_DEFAULT_INSTAGRAM_CAPTION
   );
+  assert.equal(
+    resolveInstagramCaption({ configuredDefaultCaption: "Caption bawaan", fessText: " Isi fess 🗿 " }),
+    "Isi fess 🗿\n\nCaption bawaan"
+  );
   // Threads payload must remain unaffected by Instagram caption
   const threadsOnly = formatThreadsPayload({
     submission: { public_code: "TEST-CAP", message: "Halo warga Pare!" },

@@ -13,7 +13,7 @@ export default function AdminOverviewPage() {
     <Suspense
       fallback={
         <div className="p-8 text-center text-sm text-[#737373]">
-          Loading dashboard metrics...
+          Memuat ringkasan...
         </div>
       }
     >

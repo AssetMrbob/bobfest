@@ -135,6 +135,7 @@ export async function executeMultiPlatformPublishing(params: {
   const resolvedInstagramCaption = resolveInstagramCaption({
     batchCaption: batch.caption,
     configuredDefaultCaption: brandSettings.default_caption,
+    fessText: slideList.map((s) => s.message.trim()).join("\n\n"),
   });
 
   // Persist resolved caption back to publication_batches if batch.caption was empty

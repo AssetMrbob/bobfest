@@ -45,16 +45,16 @@ export function AutomationControlsClient({ initialData }: Props) {
         catchupWindowMinutes: data.catchupWindowMinutes,
       });
       if (res.error) {
-        setActionMessage({ type: "error", text: res.error });
+        setActionMessage({ type: "error", text: "Gagal disimpan. Coba lagi." });
       } else {
         setData((prev) => ({ ...prev, masterAutomationEnabled: enabled }));
         setActionMessage({
           type: "success",
-          text: `Automation master switch is now ${enabled ? "ENABLED" : "PAUSED"}.`,
+          text: enabled ? "Tayang otomatis dinyalakan." : "Tayang otomatis dihentikan sementara.",
         });
       }
-    } catch (err) {
-      setActionMessage({ type: "error", text: (err as Error).message });
+    } catch {
+      setActionMessage({ type: "error", text: "Gagal diproses. Coba lagi." });
     } finally {
       setIsUpdating(false);
     }
@@ -70,13 +70,13 @@ export function AutomationControlsClient({ initialData }: Props) {
         catchupWindowMinutes: data.catchupWindowMinutes,
       });
       if (res.error) {
-        setActionMessage({ type: "error", text: res.error });
+        setActionMessage({ type: "error", text: "Gagal disimpan. Coba lagi." });
       } else {
         setData((prev) => ({ ...prev, moderationMode: mode }));
-        setActionMessage({ type: "success", text: `Moderation mode updated to ${mode.toUpperCase()}.` });
+        setActionMessage({ type: "success", text: "Cara pengecekan fess sudah diganti." });
       }
-    } catch (err) {
-      setActionMessage({ type: "error", text: (err as Error).message });
+    } catch {
+      setActionMessage({ type: "error", text: "Gagal diproses. Coba lagi." });
     } finally {
       setIsUpdating(false);
     }
@@ -89,10 +89,10 @@ export function AutomationControlsClient({ initialData }: Props) {
       const res = await runWorkerDiagnosticsAction();
       setActionMessage({
         type: "info",
-        text: `Diagnostic run completed: ${res.message} (Status: ${res.status})`,
+        text: res.status === "error" ? "Ada masalah di sistem otomatis." : "Sistem otomatis berjalan normal.",
       });
-    } catch (err) {
-      setActionMessage({ type: "error", text: (err as Error).message });
+    } catch {
+      setActionMessage({ type: "error", text: "Gagal diproses. Coba lagi." });
     } finally {
       setRunningAction(null);
     }
@@ -105,10 +105,12 @@ export function AutomationControlsClient({ initialData }: Props) {
       const res = await triggerTokenRefreshCheckAction();
       setActionMessage({
         type: "info",
-        text: `Token check complete: IG ${res.instagram.status}, Threads ${res.threads.status} (${res.threads.daysRemaining ?? "unknown"} days remaining, auto-refreshed: ${res.refreshedThreads ? "Yes" : "No"}).`,
+        text: res.threads.daysRemaining != null
+          ? `Izin Threads masih berlaku ${res.threads.daysRemaining} hari.${res.refreshedThreads ? " Baru saja diperpanjang." : ""}`
+          : "Masa berlaku izin Threads belum diketahui.",
       });
-    } catch (err) {
-      setActionMessage({ type: "error", text: (err as Error).message });
+    } catch {
+      setActionMessage({ type: "error", text: "Gagal diproses. Coba lagi." });
     } finally {
       setRunningAction(null);
     }
@@ -121,10 +123,10 @@ export function AutomationControlsClient({ initialData }: Props) {
       const res = await triggerStorageMaintenanceAction();
       setActionMessage({
         type: "info",
-        text: `Storage maintenance complete: Usage is ${res.usedPercentage}%, Freed ${res.freedBytes} bytes across ${res.cleanedFilesCount} files.`,
+        text: `Penyimpanan terpakai ${res.usedPercentage}%. ${res.cleanedFilesCount} file lama dihapus.`,
       });
-    } catch (err) {
-      setActionMessage({ type: "error", text: (err as Error).message });
+    } catch {
+      setActionMessage({ type: "error", text: "Gagal diproses. Coba lagi." });
     } finally {
       setRunningAction(null);
     }
@@ -137,10 +139,10 @@ export function AutomationControlsClient({ initialData }: Props) {
       const res = await triggerModerationBatchAction(5);
       setActionMessage({
         type: "info",
-        text: `Moderation batch processed ${res.processed} items: ${res.approved} approved, ${res.needsReview} needs review, ${res.rejected} rejected.`,
+        text: `${res.processed} fess dicek: ${res.approved} lolos, ${res.needsReview} perlu ditinjau, ${res.rejected} disarankan ditolak.`,
       });
-    } catch (err) {
-      setActionMessage({ type: "error", text: (err as Error).message });
+    } catch {
+      setActionMessage({ type: "error", text: "Gagal diproses. Coba lagi." });
     } finally {
       setRunningAction(null);
     }
@@ -154,11 +156,8 @@ export function AutomationControlsClient({ initialData }: Props) {
           <Cpu className="w-5 h-5 text-[#2563EB]" />
           <div>
             <h2 className="text-sm font-semibold text-[#182637]">
-              Phase 08: Publishing Scheduler & Background Automation
+              Tayang Otomatis
             </h2>
-            <p className="text-xs text-[#52667D]">
-              Serverless worker coordination, atomic slots (12:00, 15:00 & 19:00 WIB), and health monitoring.
-            </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -174,7 +173,7 @@ export function AutomationControlsClient({ initialData }: Props) {
                 data.masterAutomationEnabled ? "bg-[#10B981] animate-pulse" : "bg-[#9CA3AF]"
               }`}
             />
-            {data.masterAutomationEnabled ? "Automation Active" : "Automation Paused"}
+            {data.masterAutomationEnabled ? "Menyala" : "Berhenti"}
           </span>
         </div>
       </div>
@@ -200,54 +199,54 @@ export function AutomationControlsClient({ initialData }: Props) {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
         <div className="p-3 bg-[#F9FAFB] border border-white/75 rounded-lg space-y-1">
           <div className="flex items-center justify-between text-[#52667D]">
-            <span>Next Publication Slot</span>
+            <span>Jadwal berikutnya</span>
             <Clock className="w-3.5 h-3.5 text-[#2563EB]" />
           </div>
           <p className="text-sm font-semibold text-[#182637]">{data.nextSlotTime}</p>
           <p className="text-[11px] text-[#52667D]">
             {data.isPublicationWindow ? (
-              <span className="text-[#059669] font-medium">Currently in slot window ({data.activeSlotTime} WIB)</span>
+              <span className="text-[#059669] font-medium">Sedang jam tayang ({data.activeSlotTime} WIB)</span>
             ) : (
-              "Outside publication window"
+              "Belum jam tayang"
             )}
           </p>
         </div>
 
         <div className="p-3 bg-[#F9FAFB] border border-white/75 rounded-lg space-y-1">
           <div className="flex items-center justify-between text-[#52667D]">
-            <span>Last Worker Run</span>
+            <span>Terakhir berjalan</span>
             <Activity className="w-3.5 h-3.5 text-[#2563EB]" />
           </div>
           <p className="text-sm font-semibold text-[#182637]">
-            {data.lastWorkerRunAt ? new Date(data.lastWorkerRunAt).toLocaleTimeString("id-ID") : "No recorded run"}
+            {data.lastWorkerRunAt ? new Date(data.lastWorkerRunAt).toLocaleTimeString("id-ID") : "Belum pernah"}
           </p>
-          <p className="text-[11px] text-[#52667D]">Status: {data.lastWorkerStatus}</p>
+          <p className="text-[11px] text-[#52667D]">{data.lastWorkerStatus === "error" || data.lastWorkerStatus === "failed" ? "Ada masalah" : "Normal"}</p>
         </div>
 
         <div className="p-3 bg-[#F9FAFB] border border-white/75 rounded-lg space-y-1">
           <div className="flex items-center justify-between text-[#52667D]">
-            <span>Approved Queue</span>
+            <span>Siap tayang</span>
             <Layers className="w-3.5 h-3.5 text-[#2563EB]" />
           </div>
-          <p className="text-sm font-semibold text-[#182637]">{data.approvedQueueCount} Menfess</p>
+          <p className="text-sm font-semibold text-[#182637]">{data.approvedQueueCount} fess</p>
           <p className="text-[11px] text-[#52667D]">
             {data.retryDeliveriesCount > 0 ? (
-              <span className="text-[#D97706]">{data.retryDeliveriesCount} retries pending</span>
+              <span className="text-[#D97706]">{data.retryDeliveriesCount} akan dicoba lagi</span>
             ) : (
-              "0 retries pending"
+              "Tidak ada yang gagal"
             )}
           </p>
         </div>
 
         <div className="p-3 bg-[#F9FAFB] border border-white/75 rounded-lg space-y-1">
           <div className="flex items-center justify-between text-[#52667D]">
-            <span>Threads Token Health</span>
+            <span>Izin Threads</span>
             <RotateCw className="w-3.5 h-3.5 text-[#2563EB]" />
           </div>
           <p className="text-sm font-semibold text-[#182637]">
-            {data.threadsTokenDaysLeft !== undefined ? `${data.threadsTokenDaysLeft} Days Remaining` : "Configured"}
+            {data.threadsTokenDaysLeft !== undefined ? `${data.threadsTokenDaysLeft} hari lagi` : "Aktif"}
           </p>
-          <p className="text-[11px] text-[#52667D]">Auto-refresh: &lt;= 30 days</p>
+          <p className="text-[11px] text-[#52667D]">Diperpanjang otomatis</p>
         </div>
       </div>
 
@@ -255,7 +254,7 @@ export function AutomationControlsClient({ initialData }: Props) {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-white/60 text-xs">
         <div>
           <label className="block font-medium text-[#182637] mb-1">
-            Master Automation Switch
+            Tayang otomatis
           </label>
           <div className="flex items-center gap-2">
             <Button
@@ -268,23 +267,23 @@ export function AutomationControlsClient({ initialData }: Props) {
             >
               {data.masterAutomationEnabled ? (
                 <>
-                  <PauseCircle className="w-3.5 h-3.5 mr-1" /> Pause Automation
+                  <PauseCircle className="w-3.5 h-3.5 mr-1" /> Hentikan
                 </>
               ) : (
                 <>
-                  <Play className="w-3.5 h-3.5 mr-1" /> Enable Automation
+                  <Play className="w-3.5 h-3.5 mr-1" /> Nyalakan
                 </>
               )}
             </Button>
             <span className="text-[11px] text-[#52667D]">
-              Default is OFF. When paused, no automatic public posts occur.
+              Kalau dihentikan, tidak ada fess yang tayang sendiri.
             </span>
           </div>
         </div>
 
         <div>
           <label className="block font-medium text-[#182637] mb-1">
-            Moderation Automation Mode
+            Cara mengecek fess
           </label>
           <select
             value={data.moderationMode}
@@ -292,13 +291,10 @@ export function AutomationControlsClient({ initialData }: Props) {
             onChange={(e) => handleChangeMode(e.target.value as "manual" | "ai_assisted" | "smart_auto")}
             className="w-full h-8 px-2.5 text-xs bg-white/75 border border-white/85 rounded-2xl text-[#182637] focus:ring-1 focus:ring-[#2563EB]"
           >
-            <option value="manual">Manual (Admin reviews all submissions)</option>
-            <option value="ai_assisted">AI-Assisted (Gemini recommends, admin approves)</option>
-            <option value="smart_auto">Smart Auto (Auto-approve low-risk text; media requires human)</option>
+            <option value="manual">Semua kamu cek sendiri</option>
+            <option value="ai_assisted">Dibantu saran, kamu yang menyetujui</option>
+            <option value="smart_auto">Otomatis, yang meragukan kamu cek</option>
           </select>
-          <span className="text-[11px] text-[#52667D] mt-1 block">
-            Smart Auto requires low-risk text without media.
-          </span>
         </div>
       </div>
 
@@ -314,7 +310,7 @@ export function AutomationControlsClient({ initialData }: Props) {
             className="text-xs h-8"
           >
             <ShieldCheck className="w-3.5 h-3.5 mr-1 text-[#2563EB]" />
-            {runningAction === "diagnostic" ? "Inspecting..." : "Run Read-Only Diagnostics"}
+            {runningAction === "diagnostic" ? "Memeriksa..." : "Periksa sistem"}
           </Button>
 
           <Button
@@ -326,7 +322,7 @@ export function AutomationControlsClient({ initialData }: Props) {
             className="text-xs h-8"
           >
             <RotateCw className="w-3.5 h-3.5 mr-1 text-[#059669]" />
-            {runningAction === "tokens" ? "Checking..." : "Check Token Health"}
+            {runningAction === "tokens" ? "Memeriksa..." : "Periksa izin akun"}
           </Button>
 
           <Button
@@ -338,7 +334,7 @@ export function AutomationControlsClient({ initialData }: Props) {
             className="text-xs h-8"
           >
             <HardDrive className="w-3.5 h-3.5 mr-1 text-[#D97706]" />
-            {runningAction === "storage" ? "Reconciling..." : "Run Storage Maintenance"}
+            {runningAction === "storage" ? "Merapikan..." : "Rapikan penyimpanan"}
           </Button>
 
           <Button
@@ -350,7 +346,7 @@ export function AutomationControlsClient({ initialData }: Props) {
             className="text-xs h-8"
           >
             <Sparkles className="w-3.5 h-3.5 mr-1 text-[#9333EA]" />
-            {runningAction === "moderation" ? "Processing..." : "Process Moderation Queue"}
+            {runningAction === "moderation" ? "Mengecek..." : "Cek fess baru"}
           </Button>
         </div>
       </div>

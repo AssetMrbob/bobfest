@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { verifyInstagramConnection, syncInstagramUsername } from "@/lib/instagram/instagram-service";
 import { verifyThreadsConnection, refreshThreadsToken, syncThreadsUsername } from "@/lib/threads/threads-service";
 import { executeMultiPlatformPublishing } from "@/lib/publishing/multi-platform-orchestrator";
+import { republishBatch } from "@/lib/publishing/republish";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getBrandSettings, updateBrandSettings, BrandSettings } from "@/lib/brand/brand-service";
 import { formatThreadsPayload } from "@/lib/threads/threads-formatter";
@@ -109,6 +110,16 @@ export async function updateSocialSettingsAction(data: {
 }
 
 /**
+ * Mengunggah ulang satu postingan sekarang juga, tanpa menunggu jadwal.
+ */
+export async function republishBatchAction(batchId: string) {
+  await assertAdminSession();
+  const result = await republishBatch(batchId);
+  revalidatePath("/admin/published");
+  return result;
+}
+
+/**
  * Runs a dry-run test of multi-platform payload preparation and validation.
  */
 export async function dryRunPublishBatchAction(batchId: string) {
@@ -140,7 +151,7 @@ export async function previewBatchThreadsPayloadAction(batchId: string) {
       .single();
 
     if (bErr || !batch?.submission_id) {
-      return { error: "Batch or submission not found." };
+      return { error: "Jadwal atau fess tidak ditemukan." };
     }
 
     const { data: submission } = await adminClient
@@ -150,7 +161,7 @@ export async function previewBatchThreadsPayloadAction(batchId: string) {
       .single();
 
     if (!submission) {
-      return { error: "Submission not found." };
+      return { error: "Fess tidak ditemukan." };
     }
 
     const { data: slides } = await adminClient

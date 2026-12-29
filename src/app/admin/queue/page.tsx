@@ -12,7 +12,7 @@ export default function AdminQueuePage() {
     <Suspense
       fallback={
         <div className="p-8 text-center text-sm text-[#737373]">
-          Loading publishing queue...
+          Memuat antrean...
         </div>
       }
     >

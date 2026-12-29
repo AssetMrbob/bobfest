@@ -1,0 +1,2 @@
+emoji.json.gz berisi gambar Twemoji (https://github.com/jdecked/twemoji), lisensi CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/
+Dikemas dari paket npm @twemoji/svg 15.0.0.

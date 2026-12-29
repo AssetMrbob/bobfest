@@ -9,21 +9,26 @@ export const INSTAGRAM_CAPTION_MAX_LENGTH = 2200;
  * 2. Configured default Instagram caption (from brand_settings).
  * 3. Built-in meaningful default caption.
  *
+ * For 2 and 3, the fess text comes first, then a blank line, then the caption.
  * Whitespace-only captions are treated as empty.
  */
 export function resolveInstagramCaption(params: {
   batchCaption?: string | null;
   configuredDefaultCaption?: string | null;
+  fessText?: string | null;
 }): string {
   const custom = params.batchCaption?.trim();
   if (custom && custom.length > 0) {
     return custom.slice(0, INSTAGRAM_CAPTION_MAX_LENGTH);
   }
 
-  const configured = params.configuredDefaultCaption?.trim();
-  if (configured && configured.length > 0) {
-    return configured.slice(0, INSTAGRAM_CAPTION_MAX_LENGTH);
-  }
+  const closing = (params.configuredDefaultCaption?.trim() || BUILT_IN_DEFAULT_INSTAGRAM_CAPTION).slice(
+    0,
+    INSTAGRAM_CAPTION_MAX_LENGTH
+  );
+  const fessText = params.fessText?.trim();
+  if (!fessText) return closing;
 
-  return BUILT_IN_DEFAULT_INSTAGRAM_CAPTION;
+  const room = INSTAGRAM_CAPTION_MAX_LENGTH - closing.length - 2;
+  return room > 0 ? `${fessText.slice(0, room).trimEnd()}\n\n${closing}` : closing;
 }

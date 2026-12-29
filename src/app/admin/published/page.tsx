@@ -12,7 +12,7 @@ export default function AdminPublishedPage() {
     <Suspense
       fallback={
         <div className="p-8 text-center text-sm text-[#737373]">
-          Loading published archive...
+          Memuat fess yang sudah tayang...
         </div>
       }
     >

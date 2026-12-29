@@ -115,32 +115,3 @@ export async function loadParsedFont(fontFilePath: string | null | undefined): P
 
   return { font, fontBuffer: buffer, fontFamily };
 }
-
-/**
- * Measures the exact width of a text string at a given fontSize and letterSpacing using opentype glyph measurement.
- */
-export function measureTextWidth(
-  font: Font,
-  text: string,
-  fontSize: number,
-  letterSpacing: number = 0
-): number {
-  if (!text) return 0;
-  let width = 0;
-  const glyphs = font.stringToGlyphs(text);
-
-  for (let i = 0; i < glyphs.length; i++) {
-    const glyph = glyphs[i];
-    if (glyph.advanceWidth) {
-      width += (glyph.advanceWidth / font.unitsPerEm) * fontSize;
-    }
-    if (i < glyphs.length - 1) {
-      // Kerning if available
-      const kerning = font.getKerningValue(glyph, glyphs[i + 1]);
-      width += (kerning / font.unitsPerEm) * fontSize;
-      width += letterSpacing;
-    }
-  }
-
-  return width;
-}

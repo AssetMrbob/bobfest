@@ -65,7 +65,7 @@ export function inspectPrivacyAndLocalSafety(
     return {
       canSendToGemini: false,
       privacyFlagged: true,
-      reason: "Contains personal identifying contact details or financial/ID information.",
+      reason: "Ada kontak, nomor identitas, atau nomor rekening di dalamnya.",
       detectedSensitivePatterns,
     };
   }
@@ -75,7 +75,7 @@ export function inspectPrivacyAndLocalSafety(
     return {
       canSendToGemini: false,
       privacyFlagged: true,
-      reason: "Contains high-sensitivity allegations or acute crisis topics requiring immediate confidential human handling.",
+      reason: "Ada tuduhan berat atau tanda pengirim sedang dalam bahaya. Tolong segera dibaca.",
       detectedSensitivePatterns: ["acute_crisis_or_allegation"],
     };
   }

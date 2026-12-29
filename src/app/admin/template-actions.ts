@@ -52,7 +52,7 @@ export async function verifyAndFinalizeTemplateAsset(params: {
   const {
     data: { user },
   } = await supabaseUser.auth.getUser();
-  if (!user) return { success: false, error: "Unauthorized. Admin session required." };
+  if (!user) return { success: false, error: "Sesi kamu habis. Silakan masuk lagi." };
 
   const adminClient = createAdminSupabaseClient();
   const { data: profile } = await adminClient
@@ -62,12 +62,12 @@ export async function verifyAndFinalizeTemplateAsset(params: {
     .maybeSingle();
 
   if (profile?.role !== "admin") {
-    return { success: false, error: "Forbidden. Admin role required." };
+    return { success: false, error: "Akun ini bukan akun admin." };
   }
 
   const { storagePath, assetType } = params;
   if (!isValidTemplateStoragePath(storagePath, assetType)) {
-    return { success: false, error: "Path aset tidak valid." };
+    return { success: false, error: "File tidak dikenali. Unggah ulang." };
   }
 
   const folder = storagePath.split("/").slice(0, -1).join("/");
@@ -114,7 +114,7 @@ export async function deleteTemplateAsset(storagePath: string): Promise<{
 }> {
   await assertAdminSession();
   if (!isValidTemplateStoragePath(storagePath)) {
-    return { success: false, error: "Invalid template asset path." };
+    return { success: false, error: "File tidak dikenali. Unggah ulang." };
   }
 
   const adminClient = createAdminSupabaseClient();
@@ -176,7 +176,7 @@ export async function saveCustomTemplate(template: CustomTemplate): Promise<{
   const {
     data: { user },
   } = await supabaseUser.auth.getUser();
-  if (!user) return { success: false, error: "Unauthorized. Admin session required." };
+  if (!user) return { success: false, error: "Sesi kamu habis. Silakan masuk lagi." };
 
   const adminClient = createAdminSupabaseClient();
 
@@ -443,7 +443,7 @@ export async function generatePublicationAssets(
   const {
     data: { user },
   } = await supabaseUser.auth.getUser();
-  if (!user) return { success: false, error: "Unauthorized" };
+  if (!user) return { success: false, error: "Sesi kamu habis. Silakan masuk lagi." };
 
   const res = await generateAndPersistPublicationAssets({
     submissionId,

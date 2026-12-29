@@ -68,7 +68,7 @@ export async function screenSlideImagesLocally(
         externalModerationAllowed: externalAllowed,
         preparedImages: [],
         errorSlide: slide.slide_order,
-        errorReason: `Slide ${slide.slide_order} berisi lampiran non-gambar (${match.mime_type}) yang wajib ditinjau manual.`,
+        errorReason: "Lampirannya bukan foto.",
       };
     }
 
@@ -80,13 +80,14 @@ export async function screenSlideImagesLocally(
     });
 
     if (!validation.success || !validation.buffer) {
+      console.warn("[Moderation] Image validation failed:", validation.error);
       return {
         allValid: false,
         hasMedia: true,
         externalModerationAllowed: externalAllowed,
         preparedImages: [],
         errorSlide: slide.slide_order,
-        errorReason: `Foto Slide ${slide.slide_order} gagal divalidasi secara lokal: ${validation.error || "media tidak terbaca"}.`,
+        errorReason: "Fotonya tidak bisa dibuka oleh sistem.",
       };
     }
 
@@ -98,15 +99,14 @@ export async function screenSlideImagesLocally(
         base64Data: sanitized.buffer.toString("base64"),
       });
     } catch (err) {
+      console.warn("[Moderation] Image sanitizing failed:", err);
       return {
         allValid: false,
         hasMedia: true,
         externalModerationAllowed: externalAllowed,
         preparedImages: [],
         errorSlide: slide.slide_order,
-        errorReason: `Gagal menghapus metadata foto Slide ${slide.slide_order}: ${
-          err instanceof Error ? err.message : "unknown error"
-        }`,
+        errorReason: "Fotonya gagal diproses oleh sistem.",
       };
     }
   }

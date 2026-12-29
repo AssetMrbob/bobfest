@@ -43,7 +43,7 @@ export default function AdminLoginPage() {
             <BrandLogo size="lg" align="center" />
           </Link>
           <p className="text-xs font-medium text-[#52667D] mt-1">
-            Admin & Moderation Portal · Managed by Mr.BOB
+            Halaman Admin
           </p>
         </div>
 
@@ -51,7 +51,7 @@ export default function AdminLoginPage() {
         <div className="p-3.5 glass-panel rounded-2xl text-xs text-[#52667D] flex items-start gap-2.5">
           <ShieldCheck className="w-4 h-4 shrink-0 text-[#2563EB] mt-0.5" />
           <p className="leading-relaxed">
-            Secured via Supabase Auth. Only pre-provisioned administrators in <code>admin_profiles</code> can authenticate.
+            Hanya admin yang terdaftar yang bisa masuk.
           </p>
         </div>
 
@@ -75,7 +75,7 @@ export default function AdminLoginPage() {
               htmlFor="admin-email"
               className="block text-xs font-semibold text-[#182637] mb-1.5"
             >
-              Email Address
+              Email
             </label>
             <Input
               id="admin-email"
@@ -117,7 +117,7 @@ export default function AdminLoginPage() {
               className="w-full text-sm font-semibold h-12"
             >
               <Lock className="w-4 h-4 mr-1.5" />
-              Sign In to Dashboard
+              Masuk
             </Button>
           </div>
         </form>
@@ -128,7 +128,7 @@ export default function AdminLoginPage() {
             className="min-h-[44px] inline-flex items-center gap-1.5 text-xs text-[#737373] hover:text-[#171717] transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Return to public submission page</span>
+            <span>Kembali ke halaman kirim fess</span>
           </Link>
         </div>
       </div>

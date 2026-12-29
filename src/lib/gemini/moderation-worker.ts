@@ -4,6 +4,7 @@ import { moderateContentWithGemini } from "./moderation-service";
 import { inspectPrivacyAndLocalSafety } from "./privacy-filter";
 import { screenSlideImagesLocally } from "./image-moderation";
 import { evaluateSmartAutoPolicy } from "./smart-auto-policy";
+import { buildHumanNote, type NoteKind } from "./human-note";
 import {
   CanonicalModerationMode,
   ModerationResult,
@@ -124,19 +125,10 @@ async function reserveDailyAiBudgetSlot(
 }
 
 /**
- * Formats a concise, structured Indonesian moderation reason for Admin Inbox.
+ * Catatan untuk admin dalam bahasa sehari-hari.
  */
-function formatModerationNote(
-  modResult: ModerationResult,
-  overrideStatus?: string
-): string {
-  const slidePart = modResult.affected_slide ? ` · Slide ${modResult.affected_slide}` : "";
-  const label = overrideStatus
-    ? overrideStatus
-    : modResult.decision === "rejected"
-    ? "AI REJECT RECOMMENDED"
-    : `AI ${modResult.decision.toUpperCase()}`;
-  return `[${label} | ${modResult.category} | Risiko: ${modResult.risk_level}${slidePart}] ${modResult.short_reason} (${modResult.model_version})`;
+function formatModerationNote(modResult: ModerationResult, kind: NoteKind): string {
+  return buildHumanNote(kind, modResult.short_reason, modResult.affected_slide);
 }
 
 /**
@@ -156,14 +148,14 @@ export async function processSubmissionModeration(
     .single();
 
   if (subErr || !sub) {
-    return { success: false, error: "Submission not found." };
+    return { success: false, error: "Fess tidak ditemukan." };
   }
 
   // Idempotency: If already moderated by human or completed, do not overwrite
   if (sub.moderation_status !== "unreviewed" || sub.status !== "pending") {
     return {
       success: true,
-      error: `Submission is already in status '${sub.status}' (${sub.moderation_status}).`,
+      error: "Fess ini sudah pernah dicek.",
     };
   }
 
@@ -184,7 +176,7 @@ export async function processSubmissionModeration(
       .update({
         status: "needs_review",
         moderation_status: "manual_review_queued",
-        moderation_reason: "Mode moderasi manual aktif. Menunggu tinjauan admin.",
+        moderation_reason: "Semua fess sedang dicek manual. Menunggu keputusanmu.",
         updated_at: new Date().toISOString(),
       })
       .eq("id", sub.id)
@@ -194,7 +186,7 @@ export async function processSubmissionModeration(
       submission_id: sub.id,
       previous_status: "pending",
       new_status: "needs_review",
-      moderation_reason: "Mode moderasi manual aktif.",
+      moderation_reason: "Semua fess sedang dicek manual.",
       decision_source: "manual_policy",
     });
 
@@ -205,7 +197,7 @@ export async function processSubmissionModeration(
         risk_level: "low",
         category: "manual_mode",
         reason_code: "manual_policy_active",
-        short_reason: "Mode moderasi manual aktif. Menunggu tinjauan admin.",
+        short_reason: "Semua fess sedang dicek manual. Menunggu keputusanmu.",
         detected_flags: [],
         requires_human_review: true,
         structured_valid: true,
@@ -228,7 +220,7 @@ export async function processSubmissionModeration(
     .single();
 
   if (claimErr || !claimed) {
-    return { success: false, error: "Submission already claimed by another worker or moderator." };
+    return { success: false, error: "Fess ini sedang dicek. Coba lagi sebentar." };
   }
 
   // 4. Fetch all slides & media attachments
@@ -273,7 +265,7 @@ export async function processSubmissionModeration(
       risk_level: "high",
       category: "privacy_gatekeeper",
       reason_code: "privacy_pii_detected",
-      short_reason: privacyCheck.reason || "Terdeteksi data pribadi/sensitif. Perlu tinjauan admin.",
+      short_reason: privacyCheck.reason || "Ada data pribadi di dalamnya.",
       detected_flags: ["personal_information"],
       requires_human_review: true,
       structured_valid: true,
@@ -289,7 +281,7 @@ export async function processSubmissionModeration(
       mediaSafetyPassed: false,
     });
 
-    const note = formatModerationNote(localResult, "PRIVACY REVIEW");
+    const note = formatModerationNote(localResult, "privacy");
     await supabase
       .from("submissions")
       .update({
@@ -315,7 +307,7 @@ export async function processSubmissionModeration(
   if (hasMedia && (!imageScreening.allValid || !imageScreening.externalModerationAllowed)) {
     const imgReason =
       imageScreening.errorReason ||
-      "Lampiran foto memerlukan tinjauan privasi manusia (moderasi gambar eksternal dinonaktifkan).";
+      "Foto tidak dicek otomatis.";
     const imgResult: ModerationResult = {
       decision: "needs_review",
       risk_level: "medium",
@@ -339,7 +331,7 @@ export async function processSubmissionModeration(
       mediaPrivacyBlocked: true,
     });
 
-    const note = formatModerationNote(imgResult, "IMAGE PRIVACY REVIEW");
+    const note = formatModerationNote(imgResult, "photo");
     await supabase
       .from("submissions")
       .update({
@@ -365,7 +357,7 @@ export async function processSubmissionModeration(
   // 6. Atomically reserve 1 Gemini API request from the 50/day budget
   const budgetReservation = await reserveDailyAiBudgetSlot(sub.id, dailyBudget);
   if (!budgetReservation.reserved) {
-    const exhaustionReason = `Kuota AI harian (${dailyBudget} request/hari) habis. Dialihkan ke tinjauan manual.`;
+    const exhaustionReason = `Jatah cek otomatis hari ini (${dailyBudget} fess) sudah habis, jadi perlu kamu cek sendiri.`;
     await supabase
       .from("submissions")
       .update({
@@ -434,7 +426,15 @@ export async function processSubmissionModeration(
 
   const moderationNote = formatModerationNote(
     modResult,
-    policy.moderationStatus === "ai_error" ? "AI ERROR" : undefined
+    policy.moderationStatus === "ai_error"
+      ? "check_failed"
+      : modResult.decision === "rejected"
+      ? "reject_suggested"
+      : policy.autoApproved
+      ? "approved"
+      : modResult.decision === "approved"
+      ? "looks_safe"
+      : "needs_review"
   );
 
   // 8. Atomically update submission status (only if still holding 'in_review' lease)
@@ -453,7 +453,7 @@ export async function processSubmissionModeration(
 
   if (updateErr || !updatedSub) {
     console.warn(`[Moderation] Admin manual intervention detected for ${sub.id}. Discarding AI overwrite.`);
-    return { success: true, error: "Admin manually moderated submission during processing. Kept admin decision." };
+    return { success: true, error: "Kamu sudah memutuskan fess ini, jadi keputusanmu yang dipakai." };
   }
 
   // 9. Record Moderation Audit Log

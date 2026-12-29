@@ -9,9 +9,10 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { SubmissionStatus } from "@/lib/supabase/types";
 import { getStorageLedgerMetrics, reconcileBucketStorage, runFifoStorageCleanup } from "@/lib/storage/storage-manager";
-import { isGeminiConfigured, getGeminiModelName } from "@/lib/gemini/moderation-service";
+import { isGeminiConfigured } from "@/lib/gemini/moderation-service";
 import { getAiQuotaUsage, processSubmissionModeration, runPendingModerationWorker } from "@/lib/gemini/moderation-worker";
 import { normalizeModerationMode } from "@/lib/gemini/types";
+import { humanizeNote } from "@/lib/gemini/human-note";
 import { evaluatePublicationSlot, reservePublicationSlot } from "@/lib/publishing/slot-manager";
 import { generateAndPersistPublicationAssets } from "@/lib/rendering/publication-asset-generator";
 import { resolveStorageLocation } from "@/lib/storage/media-resolver";
@@ -46,14 +47,14 @@ export async function signInAdmin(formData: FormData) {
   const password = formData.get("password")?.toString();
 
   if (!email || !password) {
-    return { error: "Email and password are required." };
+    return { error: "Isi email dan password dulu." };
   }
 
   const configured = await isSupabaseConfigured();
   if (!configured) {
     return {
       error:
-        "Authentication service unavailable. Dedicated Supabase database credentials are not configured on the server.",
+        "Layanan masuk sedang tidak tersedia. Coba lagi nanti.",
     };
   }
 
@@ -65,7 +66,9 @@ export async function signInAdmin(formData: FormData) {
     });
 
   if (authError || !authData.user) {
-    return { error: authError?.message || "Invalid credentials." };
+    return { error: authError?.code && authError.code !== "invalid_credentials"
+        ? "Belum bisa masuk. Coba lagi sebentar."
+        : "Email atau password salah." };
   }
 
   // Verify that user has verified admin role in admin_profiles table
@@ -77,7 +80,7 @@ export async function signInAdmin(formData: FormData) {
 
   if (!profile || profile.role !== "admin") {
     await supabase.auth.signOut();
-    return { error: "Access denied. User account is not an authorized administrator." };
+    return { error: "Akun ini bukan akun admin." };
   }
 
   redirect("/admin");
@@ -129,31 +132,31 @@ export async function getDashboardMetrics(dateRange: "today" | "7d" | "30d" | "a
       },
       integrations: {
         supabaseDb: {
-          name: "Supabase Database",
+          name: "Database",
           connected: false,
-          statusText: "Not connected",
+          statusText: "Belum tersambung",
         },
         supabaseStorage: {
-          name: "Supabase Storage",
+          name: "Penyimpanan foto",
           connected: false,
-          statusText: "Not connected",
+          statusText: "Belum tersambung",
         },
         geminiModeration: {
-          name: `Gemini (${getGeminiModelName()})`,
+          name: "Pengecekan otomatis",
           connected: isGeminiConfigured(),
-          statusText: isGeminiConfigured() ? "Operational (Free Tier)" : "Not configured",
+          statusText: isGeminiConfigured() ? "Aktif" : "Belum diatur",
         },
         instagramGraph: {
-          name: "Instagram Graph API",
+          name: "Instagram",
           connected: false,
-          statusText: "Reserved (Phase 07)",
+          statusText: "Cek di Pengaturan",
         },
         cloudflareTurnstile: {
-          name: "Cloudflare Turnstile",
+          name: "Penangkal spam",
           connected: Boolean(process.env.TURNSTILE_SECRET_KEY),
           statusText: Boolean(process.env.TURNSTILE_SECRET_KEY)
-            ? "Configured"
-            : "Not connected",
+            ? "Aktif"
+            : "Belum tersambung",
         },
       },
     };
@@ -213,31 +216,31 @@ export async function getDashboardMetrics(dateRange: "today" | "7d" | "30d" | "a
       },
       integrations: {
         supabaseDb: {
-          name: "Supabase Database",
+          name: "Database",
           connected: true,
-          statusText: "Connected (Live)",
+          statusText: "Tersambung",
         },
         supabaseStorage: {
-          name: "Supabase Storage",
+          name: "Penyimpanan foto",
           connected: true,
-          statusText: "Operational (bobfess-images & bobfess-videos)",
+          statusText: "Tersambung",
         },
         geminiModeration: {
-          name: `Gemini (${getGeminiModelName()})`,
+          name: "Pengecekan otomatis",
           connected: isGeminiConfigured(),
-          statusText: isGeminiConfigured() ? "Operational (Free Tier)" : "Not configured",
+          statusText: isGeminiConfigured() ? "Aktif" : "Belum diatur",
         },
         instagramGraph: {
-          name: "Instagram Graph API",
+          name: "Instagram",
           connected: false,
-          statusText: "Reserved (Phase 07)",
+          statusText: "Cek di Pengaturan",
         },
         cloudflareTurnstile: {
-          name: "Cloudflare Turnstile",
+          name: "Penangkal spam",
           connected: Boolean(process.env.TURNSTILE_SECRET_KEY),
           statusText: Boolean(process.env.TURNSTILE_SECRET_KEY)
-            ? "Configured"
-            : "Not connected",
+            ? "Aktif"
+            : "Belum tersambung",
         },
       },
     };
@@ -266,29 +269,29 @@ export async function getDashboardMetrics(dateRange: "today" | "7d" | "30d" | "a
       },
       integrations: {
         supabaseDb: {
-          name: "Supabase Database",
+          name: "Database",
           connected: false,
           statusText: "Connection error",
         },
         supabaseStorage: {
-          name: "Supabase Storage",
+          name: "Penyimpanan foto",
           connected: false,
           statusText: "Connection error",
         },
         geminiModeration: {
           name: "Gemini 2.5 Flash",
           connected: false,
-          statusText: "Not connected",
+          statusText: "Belum tersambung",
         },
         instagramGraph: {
-          name: "Instagram Graph API",
+          name: "Instagram",
           connected: false,
-          statusText: "Not connected",
+          statusText: "Belum tersambung",
         },
         cloudflareTurnstile: {
-          name: "Cloudflare Turnstile",
+          name: "Penangkal spam",
           connected: false,
-          statusText: "Not connected",
+          statusText: "Belum tersambung",
         },
       },
     };
@@ -403,7 +406,8 @@ export async function getAdminSubmissions(params: {
           })),
           status: row.status,
           createdAt: row.created_at,
-          moderationNotes: row.moderation_reason || undefined,
+          moderationNotes: humanizeNote(row.moderation_reason, row.status),
+          moderationStatus: row.moderation_status,
           mediaAssets,
           mediaAsset: mediaAssets[0]
             ? {
@@ -449,15 +453,15 @@ export async function moderateSubmission(
   const configured = await isSupabaseConfigured();
 
   if (!configured) {
-    return { error: "Service unavailable: Database connection is not configured." };
+    return { error: "Database belum tersambung." };
   }
 
   if (!submissionId || !UUID_REGEX.test(submissionId)) {
-    return { error: "Invalid submission identifier." };
+    return { error: "Fess tidak dikenali. Muat ulang halaman." };
   }
 
   if (newStatus === "published" || newStatus === "publishing") {
-    return { error: "Cannot publish directly from moderation. Use publishing queue." };
+    return { error: "Fess harus masuk antrean dulu sebelum tayang." };
   }
 
   const supabase = createAdminSupabaseClient();
@@ -470,7 +474,7 @@ export async function moderateSubmission(
     .single();
 
   if (fetchErr || !existing) {
-    return { error: "Submission record not found." };
+    return { error: "Fess tidak ditemukan." };
   }
 
   const previousStatus = existing.status;
@@ -488,7 +492,7 @@ export async function moderateSubmission(
     .eq("id", existing.id);
 
   if (updateErr) {
-    return { error: "Failed to update submission status." };
+    return { error: "Status fess gagal diubah. Coba lagi." };
   }
 
   // Cancel any pending AI moderation jobs so background AI cannot overwrite admin decision
@@ -579,7 +583,7 @@ export async function saveAppSettings(formData: FormData) {
   await assertAdminSession();
   const configured = await isSupabaseConfigured();
   if (!configured) {
-    return { error: "Service unavailable: Database connection is not configured." };
+    return { error: "Database belum tersambung." };
   }
 
   const acceptSubmissions = formData.get("accept_submissions") === "true";
@@ -597,7 +601,7 @@ export async function saveAppSettings(formData: FormData) {
     .eq("id", "global");
 
   if (error) {
-    return { error: "Failed to save settings to database." };
+    return { error: "Pengaturan gagal disimpan. Coba lagi." };
   }
 
   revalidatePath("/admin/settings");
@@ -613,14 +617,14 @@ export async function getAdminMediaSignedUrl(storagePath: string): Promise<{ sig
   await assertAdminSession();
   const configured = await isSupabaseConfigured();
   if (!configured) {
-    return { error: "Database not configured." };
+    return { error: "Database belum tersambung." };
   }
 
   const supabaseUser = await createServerSupabaseClient();
   const { data: { user } } = await supabaseUser.auth.getUser();
 
   if (!user) {
-    return { error: "Unauthorized. Admin session required." };
+    return { error: "Sesi kamu habis. Silakan masuk lagi." };
   }
 
   const adminClient = createAdminSupabaseClient();
@@ -631,7 +635,7 @@ export async function getAdminMediaSignedUrl(storagePath: string): Promise<{ sig
     .single();
 
   if (profile?.role !== "admin") {
-    return { error: "Forbidden. Admin role required." };
+    return { error: "Akun ini bukan akun admin." };
   }
 
   let bucket: string;
@@ -641,7 +645,7 @@ export async function getAdminMediaSignedUrl(storagePath: string): Promise<{ sig
     bucket = resolved.bucket;
     objectPath = resolved.objectPath;
   } catch {
-    return { error: "Invalid media storage path." };
+    return { error: "Foto tidak ditemukan." };
   }
 
   // Generate 15-minute signed preview URL
@@ -650,7 +654,7 @@ export async function getAdminMediaSignedUrl(storagePath: string): Promise<{ sig
     .createSignedUrl(objectPath, 900);
 
   if (error || !data) {
-    return { error: "Failed to create signed media preview URL." };
+    return { error: "Foto gagal dibuka. Coba lagi." };
   }
 
   return { signedUrl: data.signedUrl };
@@ -662,11 +666,11 @@ export async function getAdminMediaSignedUrl(storagePath: string): Promise<{ sig
 export async function triggerStorageReconciliation() {
   await assertAdminSession();
   const configured = await isSupabaseConfigured();
-  if (!configured) return { error: "Database not configured." };
+  if (!configured) return { error: "Database belum tersambung." };
 
   const supabaseUser = await createServerSupabaseClient();
   const { data: { user } } = await supabaseUser.auth.getUser();
-  if (!user) return { error: "Unauthorized" };
+  if (!user) return { error: "Sesi kamu habis. Silakan masuk lagi." };
 
   const adminClient = createAdminSupabaseClient();
   const storedBytes = await reconcileBucketStorage(adminClient);
@@ -680,11 +684,11 @@ export async function triggerStorageReconciliation() {
 export async function triggerStorageCleanup(targetBytes = 20971520) {
   await assertAdminSession();
   const configured = await isSupabaseConfigured();
-  if (!configured) return { error: "Database not configured." };
+  if (!configured) return { error: "Database belum tersambung." };
 
   const supabaseUser = await createServerSupabaseClient();
   const { data: { user } } = await supabaseUser.auth.getUser();
-  if (!user) return { error: "Unauthorized" };
+  if (!user) return { error: "Sesi kamu habis. Silakan masuk lagi." };
 
   const adminClient = createAdminSupabaseClient();
   const result = await runFifoStorageCleanup(adminClient, targetBytes);
@@ -702,11 +706,11 @@ export async function bulkModerateSubmissions(
 ): Promise<{ success: boolean; count?: number; error?: string }> {
   await assertAdminSession();
   const configured = await isSupabaseConfigured();
-  if (!configured) return { success: false, error: "Database not configured." };
+  if (!configured) return { success: false, error: "Database belum tersambung." };
 
   const supabaseUser = await createServerSupabaseClient();
   const { data: { user } } = await supabaseUser.auth.getUser();
-  if (!user) return { success: false, error: "Unauthorized" };
+  if (!user) return { success: false, error: "Sesi kamu habis. Silakan masuk lagi." };
 
   const adminClient = createAdminSupabaseClient();
 
@@ -717,15 +721,15 @@ export async function bulkModerateSubmissions(
     .eq("user_id", user.id)
     .single();
 
-  if (profile?.role !== "admin") return { success: false, error: "Forbidden. Admin role required." };
+  if (profile?.role !== "admin") return { success: false, error: "Akun ini bukan akun admin." };
 
   // Never allow directly setting published status
   if (newStatus === "published" || newStatus === "publishing") {
-    return { success: false, error: "Cannot publish directly from moderation. Use publishing queue." };
+    return { success: false, error: "Fess harus masuk antrean dulu sebelum tayang." };
   }
 
   if (!ids || ids.length === 0 || ids.some((id) => !UUID_REGEX.test(id))) {
-    return { success: false, error: "Invalid submission identifier in selection." };
+    return { success: false, error: "Ada fess yang tidak dikenali. Muat ulang halaman." };
   }
 
   const nowIso = new Date().toISOString();
@@ -749,7 +753,7 @@ export async function bulkModerateSubmissions(
 
   if (updateError) {
     console.error("Bulk moderation error:", updateError);
-    return { success: false, error: "Failed to update submissions." };
+    return { success: false, error: "Status fess gagal diubah. Coba lagi." };
   }
 
   // Cancel any pending AI moderation jobs
@@ -877,11 +881,11 @@ export async function getPublishingQueue() {
 export async function enqueueSubmission(submissionId: string) {
   await assertAdminSession();
   const configured = await isSupabaseConfigured();
-  if (!configured) return { error: "Database not configured." };
+  if (!configured) return { error: "Database belum tersambung." };
 
   const supabaseUser = await createServerSupabaseClient();
   const { data: { user } } = await supabaseUser.auth.getUser();
-  if (!user) return { error: "Unauthorized" };
+  if (!user) return { error: "Sesi kamu habis. Silakan masuk lagi." };
 
   const adminClient = createAdminSupabaseClient();
 
@@ -891,7 +895,7 @@ export async function enqueueSubmission(submissionId: string) {
     .eq("id", submissionId)
     .eq("status", "approved");
 
-  if (error) return { error: "Failed to queue submission." };
+  if (error) return { error: "Fess gagal dimasukkan ke antrean." };
   revalidatePath("/admin/queue");
   return { success: true };
 }
@@ -902,11 +906,11 @@ export async function enqueueSubmission(submissionId: string) {
 export async function dequeueSubmission(submissionId: string) {
   await assertAdminSession();
   const configured = await isSupabaseConfigured();
-  if (!configured) return { error: "Database not configured." };
+  if (!configured) return { error: "Database belum tersambung." };
 
   const supabaseUser = await createServerSupabaseClient();
   const { data: { user } } = await supabaseUser.auth.getUser();
-  if (!user) return { error: "Unauthorized" };
+  if (!user) return { error: "Sesi kamu habis. Silakan masuk lagi." };
 
   const adminClient = createAdminSupabaseClient();
 
@@ -918,7 +922,7 @@ export async function dequeueSubmission(submissionId: string) {
     .update({ status: "approved", updated_at: new Date().toISOString() })
     .eq("id", submissionId);
 
-  if (error) return { error: "Failed to dequeue submission." };
+  if (error) return { error: "Fess gagal dikeluarkan dari antrean." };
   revalidatePath("/admin/queue");
   return { success: true };
 }
@@ -931,14 +935,14 @@ export async function dequeueSubmission(submissionId: string) {
 export async function createPublicationBatch(scheduledTime: string, submissionId: string) {
   await assertAdminSession();
   const configured = await isSupabaseConfigured();
-  if (!configured) return { error: "Database not configured." };
+  if (!configured) return { error: "Database belum tersambung." };
 
   const supabaseUser = await createServerSupabaseClient();
   const { data: { user } } = await supabaseUser.auth.getUser();
-  if (!user) return { error: "Unauthorized" };
+  if (!user) return { error: "Sesi kamu habis. Silakan masuk lagi." };
 
   if (!submissionId) {
-    return { error: "Submission ID is required for publication batch." };
+    return { error: "Pilih fess dulu." };
   }
 
   const adminClient = createAdminSupabaseClient();
@@ -952,7 +956,7 @@ export async function createPublicationBatch(scheduledTime: string, submissionId
     .maybeSingle();
 
   if (existingItem) {
-    return { error: "This submission is already assigned to a publication batch." };
+    return { error: "Fess ini sudah punya jadwal tayang." };
   }
 
   // 2. Atomic Daily Limit Enforcement: Maximum 3 publications per day
@@ -970,11 +974,11 @@ export async function createPublicationBatch(scheduledTime: string, submissionId
     .neq("status", "cancelled");
 
   if (countErr) {
-    return { error: `Failed to check daily publication limit: ${countErr.message}` };
+    return { error: "Jadwal hari ini gagal dicek. Coba lagi." };
   }
 
   if (dailyCount !== null && dailyCount >= 3) {
-    return { error: "Daily publication limit reached (maximum 3 Menfess publications per day at 12:00, 15:00, and 19:00 WIB)." };
+    return { error: "Jadwal hari ini sudah penuh. Maksimal 3 fess per hari." };
   }
 
   // Create batch linked 1:1 to submission
@@ -988,7 +992,7 @@ export async function createPublicationBatch(scheduledTime: string, submissionId
     .select()
     .single();
 
-  if (batchErr || !batch) return { error: "Failed to create batch." };
+  if (batchErr || !batch) return { error: "Jadwal gagal dibuat. Coba lagi." };
 
   // 3. Atomically reserve slot using evaluatePublicationSlot & reservePublicationSlot
   const scheduledDate = new Date(scheduledTime);
@@ -1006,7 +1010,7 @@ export async function createPublicationBatch(scheduledTime: string, submissionId
 
   if (!slotRes.success) {
     await adminClient.from("publication_batches").delete().eq("id", batch.id);
-    return { error: `Atomic slot reservation denied: ${slotRes.error}` };
+    return { error: "Jam tayang ini sudah terisi. Pilih jam lain." };
   }
 
   // 4. Generate and persist publication assets immediately for the batch
@@ -1037,11 +1041,11 @@ export async function createPublicationBatch(scheduledTime: string, submissionId
 export async function cancelPublicationBatch(batchId: string) {
   await assertAdminSession();
   const configured = await isSupabaseConfigured();
-  if (!configured) return { error: "Database not configured." };
+  if (!configured) return { error: "Database belum tersambung." };
 
   const supabaseUser = await createServerSupabaseClient();
   const { data: { user } } = await supabaseUser.auth.getUser();
-  if (!user) return { error: "Unauthorized" };
+  if (!user) return { error: "Sesi kamu habis. Silakan masuk lagi." };
 
   const adminClient = createAdminSupabaseClient();
 
@@ -1052,7 +1056,7 @@ export async function cancelPublicationBatch(batchId: string) {
     .eq("id", batchId)
     .neq("status", "published");
 
-  if (error) return { error: "Failed to cancel batch." };
+  if (error) return { error: "Jadwal gagal dibatalkan. Coba lagi." };
   revalidatePath("/admin/queue");
   return { success: true };
 }
@@ -1071,8 +1075,9 @@ export async function getPublishedArchive() {
     const { data: publishedBatches } = await supabase
       .from("publication_batches")
       .select("*, publication_items(*, submissions(*))")
-      .eq("status", "published")
-      .order("published_at", { ascending: false });
+      .in("status", ["published", "failed"])
+      .not("submission_id", "is", null)
+      .order("created_at", { ascending: false });
 
     return {
       isConfigured: true,
@@ -1121,11 +1126,11 @@ export async function getSystemLogs(category?: string, limit = 50) {
 export async function triggerModerationWorker(maxJobs: number = 5) {
   await assertAdminSession();
   const configured = await isSupabaseConfigured();
-  if (!configured) return { error: "Database not configured." };
+  if (!configured) return { error: "Database belum tersambung." };
 
   const supabaseUser = await createServerSupabaseClient();
   const { data: { user } } = await supabaseUser.auth.getUser();
-  if (!user) return { error: "Unauthorized" };
+  if (!user) return { error: "Sesi kamu habis. Silakan masuk lagi." };
 
   const res = await runPendingModerationWorker(maxJobs);
   revalidatePath("/admin/inbox");
@@ -1139,14 +1144,14 @@ export async function triggerModerationWorker(maxJobs: number = 5) {
 export async function retrySubmissionModeration(submissionId: string) {
   await assertAdminSession();
   const configured = await isSupabaseConfigured();
-  if (!configured) return { error: "Database not configured." };
+  if (!configured) return { error: "Database belum tersambung." };
 
   const supabaseUser = await createServerSupabaseClient();
   const { data: { user } } = await supabaseUser.auth.getUser();
-  if (!user) return { error: "Unauthorized" };
+  if (!user) return { error: "Sesi kamu habis. Silakan masuk lagi." };
 
   if (!submissionId || !UUID_REGEX.test(submissionId)) {
-    return { success: false, error: "Invalid submission identifier." };
+    return { success: false, error: "Fess tidak dikenali. Muat ulang halaman." };
   }
 
   // Reset moderation_status to unreviewed and status to pending to allow re-evaluation

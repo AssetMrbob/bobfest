@@ -399,6 +399,20 @@ export async function runBackgroundWorker(
         })
         .eq("id", newBatch.id);
 
+      // Dikembalikan ke admin supaya tidak menghalangi fess lain di jadwal berikutnya.
+      if (assetGenResult.validationError) {
+        await adminClient
+          .from("submissions")
+          .update({
+            status: "needs_review",
+            moderation_status: "render_failed",
+            moderation_reason: "Gambarnya tidak bisa dibuat, jadi fess ini belum tayang. Cek panjang tulisan, jenis huruf, atau fotonya.",
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", targetSub.id)
+          .eq("status", "approved");
+      }
+
       summary.status = "error";
       summary.message = `Asset generation held: ${assetGenResult.validationError || assetGenResult.error}`;
       summary.durationMs = Date.now() - startTime;

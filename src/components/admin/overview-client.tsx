@@ -49,14 +49,14 @@ export function OverviewClient({ initialMetrics }: OverviewClientProps) {
     const res = await triggerStorageReconciliation();
     setIsReconciling(false);
     if (res && "success" in res && res.success) {
-      setActionMessage(`Reconciled: ${(res.storedBytes / (1024 * 1024)).toFixed(2)} MB stored.`);
+      setActionMessage(`Selesai dihitung ulang. Terpakai ${(res.storedBytes / (1024 * 1024)).toFixed(2)} MB.`);
     } else {
-      setActionMessage("Reconciliation failed.");
+      setActionMessage("Gagal menghitung ulang. Coba lagi.");
     }
   };
 
   const handleCleanup = async () => {
-    if (!confirm("Run FIFO cleanup? Oldest eligible rejected or completed media will be safely deleted.")) {
+    if (!confirm("Hapus foto lama dari fess yang sudah selesai atau ditolak?")) {
       return;
     }
     setIsCleaning(true);
@@ -65,9 +65,9 @@ export function OverviewClient({ initialMetrics }: OverviewClientProps) {
     setIsCleaning(false);
     if (res && "success" in res && res.success) {
       const freedMb = (res.freedBytes / (1024 * 1024)).toFixed(2);
-      setActionMessage(`Freed: ${freedMb} MB across ${res.deletedCount} files.`);
+      setActionMessage(`${res.deletedCount} file dihapus, ${freedMb} MB kembali kosong.`);
     } else {
-      setActionMessage("Cleanup completed (no eligible files found).");
+      setActionMessage("Tidak ada file lama yang bisa dihapus.");
     }
   };
 
@@ -77,11 +77,8 @@ export function OverviewClient({ initialMetrics }: OverviewClientProps) {
       <div className="glass-panel rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-[#182637]">
-            Overview
+            Ringkasan
           </h1>
-          <p className="text-xs font-medium text-[#52667D] mt-0.5">
-            Operational dashboard and database submission counts (Asia/Jakarta).
-          </p>
         </div>
 
         {/* Date Filter */}
@@ -96,7 +93,7 @@ export function OverviewClient({ initialMetrics }: OverviewClientProps) {
                   : "text-[#52667D] hover:text-[#182637]"
               }`}
             >
-              {range === "today" ? "Today" : range === "7d" ? "7 Days" : range === "30d" ? "30 Days" : "All Time"}
+              {range === "today" ? "Hari ini" : range === "7d" ? "7 hari" : range === "30d" ? "30 hari" : "Semua"}
             </button>
           ))}
         </div>
@@ -105,29 +102,29 @@ export function OverviewClient({ initialMetrics }: OverviewClientProps) {
       {/* Primary KPI Metrics */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
         <AdminStatCard
-          label="Total Submissions"
+          label="Total fess"
           value={metrics.totalSubmissions.toLocaleString()}
         />
         <AdminStatCard
-          label="Pending Review"
+          label="Perlu ditinjau"
           value={metrics.messagesNeedingReview}
           status={metrics.messagesNeedingReview > 0 ? "warning" : "default"}
         />
         <AdminStatCard
-          label="Approved"
+          label="Disetujui"
           value={metrics.approvedCount || 0}
           status="success"
         />
         <AdminStatCard
-          label="In Queue"
+          label="Di antrean"
           value={metrics.queuedMessages}
         />
         <AdminStatCard
-          label="Published Today"
+          label="Tayang hari ini"
           value={metrics.publishedToday}
         />
         <AdminStatCard
-          label="Rejected"
+          label="Ditolak"
           value={metrics.rejectedCount || 0}
         />
       </div>
@@ -138,7 +135,7 @@ export function OverviewClient({ initialMetrics }: OverviewClientProps) {
           <div className="flex items-center gap-2">
             <HardDrive className="w-4 h-4 text-[#2563EB]" />
             <h2 className="text-sm font-bold text-[#182637]">
-              Storage Capacity & Asset Health
+              Penyimpanan
             </h2>
           </div>
           <div className="flex items-center gap-2">
@@ -148,7 +145,7 @@ export function OverviewClient({ initialMetrics }: OverviewClientProps) {
               className="px-3.5 py-1.5 bg-white/70 border border-white/85 hover:bg-white text-xs font-semibold text-[#182637] rounded-full inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isReconciling ? "animate-spin" : ""}`} />
-              <span>Reconcile</span>
+              <span>Hitung ulang</span>
             </button>
             <button
               onClick={handleCleanup}
@@ -156,7 +153,7 @@ export function OverviewClient({ initialMetrics }: OverviewClientProps) {
               className="px-3.5 py-1.5 bg-red-500/12 border border-red-500/25 hover:bg-red-500/20 text-xs font-semibold text-red-700 rounded-full inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>FIFO Cleanup</span>
+              <span>Hapus foto lama</span>
             </button>
           </div>
         </div>
@@ -169,27 +166,27 @@ export function OverviewClient({ initialMetrics }: OverviewClientProps) {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
           <div className="p-3.5 bg-white/60 border border-white/80 rounded-2xl">
-            <span className="text-[#52667D] block mb-1">Stored Media</span>
+            <span className="text-[#52667D] block mb-1">Terpakai</span>
             <strong className="text-sm text-[#182637] font-bold">
               {(storage.reconciledStoredBytes / (1024 * 1024)).toFixed(2)} MB
             </strong>
           </div>
           <div className="p-3.5 bg-white/60 border border-white/80 rounded-2xl">
-            <span className="text-[#52667D] block mb-1">Active Reserved</span>
+            <span className="text-[#52667D] block mb-1">Sedang diunggah</span>
             <strong className="text-sm text-[#182637] font-bold">
               {(storage.activeReservedBytes / (1024 * 1024)).toFixed(2)} MB
             </strong>
           </div>
           <div className="p-3.5 bg-white/60 border border-white/80 rounded-2xl">
-            <span className="text-[#52667D] block mb-1">Available Capacity</span>
+            <span className="text-[#52667D] block mb-1">Sisa ruang</span>
             <strong className="text-sm text-[#182637] font-bold">
               {(storage.availableBytes / (1024 * 1024)).toFixed(2)} MB
             </strong>
           </div>
           <div className="p-3.5 bg-white/60 border border-white/80 rounded-2xl">
-            <span className="text-[#52667D] block mb-1">Capacity Used</span>
+            <span className="text-[#52667D] block mb-1">Persentase</span>
             <strong className={`text-sm font-bold ${storage.usedPercentage > 90 ? "text-red-600" : "text-[#182637]"}`}>
-              {storage.usedPercentage}% of 1 GB
+              {storage.usedPercentage}% dari 1 GB
             </strong>
           </div>
         </div>
@@ -199,11 +196,8 @@ export function OverviewClient({ initialMetrics }: OverviewClientProps) {
       <div className="glass-panel-strong rounded-3xl p-5 space-y-4">
         <div className="pb-3 border-b border-white/60">
           <h2 className="text-sm font-bold text-[#182637]">
-            System Integrations & Service Health
+            Sambungan Layanan
           </h2>
-          <p className="text-xs text-[#52667D]">
-            Verified operational status across platform services.
-          </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

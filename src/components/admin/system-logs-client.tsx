@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { formatDateTime } from "@/lib/utils";
+import { statusLabel } from "@/lib/status-labels";
 import { FileText } from "lucide-react";
 import { Json } from "@/lib/supabase/types";
 
@@ -11,6 +12,48 @@ interface SystemLogEntry {
   severity: string;
   metadata: Json;
   created_at: string;
+}
+
+const LEVEL_LABEL = { all: "Semua", info: "Biasa", warning: "Perlu perhatian", error: "Gagal" } as const;
+
+function describeLog(log: SystemLogEntry): { title: string; detail?: string } {
+  const meta =
+    typeof log.metadata === "object" && log.metadata !== null && !Array.isArray(log.metadata)
+      ? (log.metadata as Record<string, Json | undefined>)
+      : {};
+
+  switch (log.event_type) {
+    case "submission_created":
+      return { title: "Fess baru masuk", detail: meta.public_code ? String(meta.public_code) : undefined };
+    case "AI_MODERATION_REQUEST": {
+      if (meta.reserved === true) return { title: "Fess sedang dicek" };
+      if (meta.success !== true) return { title: "Fess dicek otomatis", detail: "Gagal, perlu dicek sendiri" };
+      const result: Record<string, string> = {
+        approved: "Hasilnya aman",
+        needs_review: "Hasilnya meragukan",
+        rejected: "Disarankan ditolak",
+      };
+      return { title: "Fess dicek otomatis", detail: result[String(meta.decision)] };
+    }
+    case "AI_MODERATION_BUDGET_EXHAUSTED":
+      return { title: "Jatah cek hari ini habis", detail: "Fess berikutnya perlu dicek sendiri" };
+    case "bulk_moderation":
+      return {
+        title: "Beberapa fess diubah sekaligus",
+        detail: meta.count ? `${meta.count} fess jadi ${statusLabel(String(meta.new_status)).toLowerCase()}` : undefined,
+      };
+    case "fess_republished":
+      return {
+        title: meta.success === true ? "Fess diunggah ulang" : "Unggah ulang gagal",
+        detail: meta.public_code ? String(meta.public_code) : undefined,
+      };
+    case "prelaunch_test_cleanup":
+      return { title: "Data percobaan dibersihkan" };
+    case "maintenance_job_cleanup":
+      return { title: "Sistem dirapikan" };
+    default:
+      return { title: log.severity === "error" ? "Ada proses yang gagal" : "Aktivitas sistem" };
+  }
 }
 
 interface SystemLogsClientProps {
@@ -32,11 +75,8 @@ export function SystemLogsClient({ initialLogs }: SystemLogsClientProps) {
         <div>
           <h2 className="text-sm font-semibold text-[#182637] flex items-center gap-2">
             <FileText className="w-4 h-4 text-[#2563EB]" />
-            <span>Audit Trail & System Logs</span>
+            <span>Riwayat Aktivitas</span>
           </h2>
-          <p className="text-xs text-[#52667D]">
-            Sanitized administrative and security events (zero secrets or IP addresses stored).
-          </p>
         </div>
 
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
@@ -44,11 +84,11 @@ export function SystemLogsClient({ initialLogs }: SystemLogsClientProps) {
             <button
               key={sev}
               onClick={() => setFilter(sev)}
-              className={`px-2.5 py-1 text-xs rounded-lg font-medium capitalize transition-colors ${
+              className={`px-2.5 py-1 text-xs rounded-lg font-medium transition-colors ${
                 filter === sev ? "bg-[#2563EB] text-white" : "bg-[#FAFAFA] text-[#52667D] border border-white/75"
               }`}
             >
-              {sev}
+              {LEVEL_LABEL[sev]}
             </button>
           ))}
         </div>
@@ -56,7 +96,7 @@ export function SystemLogsClient({ initialLogs }: SystemLogsClientProps) {
 
       {filtered.length === 0 ? (
         <p className="text-xs text-[#52667D] text-center py-6">
-          No system events recorded.
+          Belum ada aktivitas
         </p>
       ) : (
         <div className="space-y-2 max-h-96 overflow-y-auto">
@@ -66,18 +106,16 @@ export function SystemLogsClient({ initialLogs }: SystemLogsClientProps) {
               className="p-3 bg-white/60 border border-white/80 rounded-2xl text-xs space-y-1"
             >
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[11px] font-semibold text-[#182637] uppercase">
-                  {log.event_type}
+                <span className="text-xs font-semibold text-[#182637]">
+                  {describeLog(log).title}
                 </span>
                 <span className="text-[10px] text-[#52667D]">
                   {formatDateTime(log.created_at)}
                 </span>
               </div>
-              <div className="text-[#52667D] font-mono text-[11px] break-all">
-                {typeof log.metadata === "object" && log.metadata !== null
-                  ? JSON.stringify(log.metadata)
-                  : String(log.metadata || "{}")}
-              </div>
+              {describeLog(log).detail && (
+                <div className="text-[#52667D] text-[11px]">{describeLog(log).detail}</div>
+              )}
             </div>
           ))}
         </div>
