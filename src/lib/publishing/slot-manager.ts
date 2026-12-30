@@ -3,15 +3,22 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 export interface SlotEvaluation {
   isPublicationWindow: boolean;
   currentWibDate: string; // YYYY-MM-DD
-  activeSlotTime: "12:00" | "15:00" | "19:00" | null;
+  currentHourSlot: string; // HH:00
+  activeSlotTime: string | null;
   minutesIntoWindow: number;
   nextSlotTime: string;
   nextSlotDate: string;
 }
 
+/** Satu slot tiap jam, 24 jam: "00:00" sampai "23:00" WIB. */
+export const HOURLY_SLOTS: readonly string[] = Array.from(
+  { length: 24 },
+  (_, hour) => `${String(hour).padStart(2, "0")}:00`
+);
+
 /**
  * Calculates current Asia/Jakarta time and slot eligibility.
- * Standard slots: 12:00 WIB, 15:00 WIB, and 19:00 WIB.
+ * Slots: every hour on the hour, 24 hours a day.
  * Catch-up window: default 30 minutes.
  */
 export function evaluatePublicationSlot(
@@ -19,87 +26,49 @@ export function evaluatePublicationSlot(
   catchupWindowMinutes: number = 30
 ): SlotEvaluation {
   // Convert UTC to Asia/Jakarta (UTC + 7)
-  const jakartaOffsetMs = 7 * 60 * 60 * 1000;
-  const jakartaTime = new Date(nowUtc.getTime() + jakartaOffsetMs);
+  const jakartaTime = new Date(nowUtc.getTime() + 7 * 60 * 60 * 1000);
+  const nextHour = new Date(jakartaTime.getTime() + 60 * 60 * 1000);
 
-  const hours = jakartaTime.getUTCHours();
   const minutes = jakartaTime.getUTCMinutes();
-  const currentTotalMinutes = hours * 60 + minutes;
-
-  const currentWibDate = jakartaTime.toISOString().slice(0, 10);
-
-  const slot12TotalMinutes = 12 * 60; // 720 min
-  const slot15TotalMinutes = 15 * 60; // 900 min
-  const slot19TotalMinutes = 19 * 60; // 1140 min
-
-  let activeSlotTime: "12:00" | "15:00" | "19:00" | null = null;
-  let minutesIntoWindow = 0;
-
-  // Check 12:00 WIB slot
-  if (
-    currentTotalMinutes >= slot12TotalMinutes &&
-    currentTotalMinutes <= slot12TotalMinutes + catchupWindowMinutes
-  ) {
-    activeSlotTime = "12:00";
-    minutesIntoWindow = currentTotalMinutes - slot12TotalMinutes;
-  }
-  // Check 15:00 WIB slot
-  else if (
-    currentTotalMinutes >= slot15TotalMinutes &&
-    currentTotalMinutes <= slot15TotalMinutes + catchupWindowMinutes
-  ) {
-    activeSlotTime = "15:00";
-    minutesIntoWindow = currentTotalMinutes - slot15TotalMinutes;
-  }
-  // Check 19:00 WIB slot
-  else if (
-    currentTotalMinutes >= slot19TotalMinutes &&
-    currentTotalMinutes <= slot19TotalMinutes + catchupWindowMinutes
-  ) {
-    activeSlotTime = "19:00";
-    minutesIntoWindow = currentTotalMinutes - slot19TotalMinutes;
-  }
-
-  // Calculate next slot
-  let nextSlotTime = "12:00";
-  let nextSlotDate = currentWibDate;
-
-  if (currentTotalMinutes < slot12TotalMinutes) {
-    nextSlotTime = "12:00";
-    nextSlotDate = currentWibDate;
-  } else if (currentTotalMinutes < slot15TotalMinutes) {
-    nextSlotTime = "15:00";
-    nextSlotDate = currentWibDate;
-  } else if (currentTotalMinutes < slot19TotalMinutes) {
-    nextSlotTime = "19:00";
-    nextSlotDate = currentWibDate;
-  } else {
-    // Tomorrow 12:00
-    const tomorrow = new Date(jakartaTime.getTime() + 24 * 60 * 60 * 1000);
-    nextSlotDate = tomorrow.toISOString().slice(0, 10);
-    nextSlotTime = "12:00";
-  }
+  const isPublicationWindow = minutes <= catchupWindowMinutes;
+  const currentHourSlot = HOURLY_SLOTS[jakartaTime.getUTCHours()];
 
   return {
-    isPublicationWindow: activeSlotTime !== null,
-    currentWibDate,
-    activeSlotTime,
-    minutesIntoWindow,
-    nextSlotTime,
-    nextSlotDate,
+    isPublicationWindow,
+    currentWibDate: jakartaTime.toISOString().slice(0, 10),
+    currentHourSlot,
+    activeSlotTime: isPublicationWindow ? currentHourSlot : null,
+    minutesIntoWindow: isPublicationWindow ? minutes : 0,
+    nextSlotTime: HOURLY_SLOTS[nextHour.getUTCHours()],
+    nextSlotDate: nextHour.toISOString().slice(0, 10),
   };
+}
+
+/**
+ * Whether an hourly slot already has an active reservation.
+ * On a query error this returns false; the atomic reservation still guards the slot.
+ */
+export async function isSlotTaken(wibDate: string, slotTime: string): Promise<boolean> {
+  const { data } = await createAdminSupabaseClient()
+    .from("publication_slots")
+    .select("id")
+    .eq("wib_date", wibDate)
+    .eq("slot_time", slotTime)
+    .neq("status", "cancelled")
+    .limit(1);
+  return Boolean(data && data.length > 0);
 }
 
 /**
  * Atomically reserves a publication slot for a batch and submission.
  * Enforces:
- * 1. Exactly 1 batch per WIB slot ('12:00', '15:00', or '19:00').
- * 2. Maximum 3 publication batches per WIB calendar day.
+ * 1. Exactly 1 batch per hourly WIB slot.
+ * 2. Maximum 24 publication batches per WIB calendar day.
  * 3. A submission can only be reserved in one slot.
  */
 export async function reservePublicationSlot(params: {
   wibDate: string;
-  slotTime: "12:00" | "15:00" | "19:00";
+  slotTime: string;
   batchId: string;
   submissionId: string;
 }): Promise<{ success: boolean; error?: string }> {

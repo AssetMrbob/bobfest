@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -39,9 +40,11 @@ export function Modal({
     };
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === "undefined") return null;
 
-  return (
+  // Dirender ke <body>: backdrop-filter pada panel kaca admin membuat position: fixed
+  // mengikuti tinggi panel, bukan layar, sehingga dialog muncul di luar pandangan.
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -83,6 +86,7 @@ export function Modal({
 
         <div className="pt-4">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -1,6 +1,6 @@
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { DistributedLockManager } from "./distributed-lock";
-import { evaluatePublicationSlot, reservePublicationSlot } from "./slot-manager";
+import { evaluatePublicationSlot, isSlotTaken, reservePublicationSlot } from "./slot-manager";
 import { selectNextEligibleSubmission } from "./queue-selector";
 import { executeMultiPlatformPublishing } from "./multi-platform-orchestrator";
 import { generateAndPersistPublicationAssets } from "@/lib/rendering/publication-asset-generator";
@@ -52,7 +52,7 @@ export interface WorkerExecutionSummary {
  * Safety & Reliability Rules:
  * 1. Global Deployment Safety Gate & Database Master Automation Gate.
  * 2. Fail closed unless both are enabled (except read-only diagnostic mode).
- * 3. Atomic publication slot reservations (12:00, 15:00 & 19:00 WIB, max 3 posts/day).
+ * 3. Atomic publication slot reservations (hourly, 24 hours a day WIB).
  * 4. Distributed lock to prevent parallel worker collisions.
  * 5. Bounded, resumable steps.
  * 6. Structured heartbeat persistence in `scheduler_health`.
@@ -274,13 +274,13 @@ export async function runBackgroundWorker(
     // Step D: Evaluate Publication Window
     // Only start new Menfess publication if currently in an authorized slot window
     if (!slotEval.isPublicationWindow && !options.forceRunSlot) {
-      summary.message = `Current time is outside publication window (Slots: 12:00, 15:00 & 19:00 WIB, Catch-up: ${catchupMinutes}m). Next slot: ${summary.slotEvaluation.nextSlotTime}`;
+      summary.message = `Current time is outside publication window (Slots: hourly WIB, Catch-up: ${catchupMinutes}m). Next slot: ${summary.slotEvaluation.nextSlotTime}`;
       summary.durationMs = Date.now() - startTime;
       await updateSchedulerHeartbeat(adminClient, summary);
       return summary;
     }
 
-    const currentSlotTime = slotEval.activeSlotTime || "12:00";
+    const currentSlotTime = slotEval.currentHourSlot;
 
     // Step E0: Process existing manually reserved batches that are due (status = 'scheduled', scheduled_time <= now)
     const { data: dueReservedBatches } = await adminClient
@@ -321,6 +321,14 @@ export async function runBackgroundWorker(
 
       summary.actionsTaken.publishingResult = pubResult;
       summary.message = `Processed due reserved batch ${reservedBatch.id} (${pubResult.overallStatus}).`;
+      summary.durationMs = Date.now() - startTime;
+      await updateSchedulerHeartbeat(adminClient, summary);
+      return summary;
+    }
+
+    // Slot jam ini sudah terpakai: berhenti di sini supaya tidak membuat batch yang langsung dibatalkan
+    if (await isSlotTaken(slotEval.currentWibDate, currentSlotTime)) {
+      summary.message = `Publication slot ${currentSlotTime} WIB is already used. Next slot: ${summary.slotEvaluation.nextSlotTime}`;
       summary.durationMs = Date.now() - startTime;
       await updateSchedulerHeartbeat(adminClient, summary);
       return summary;

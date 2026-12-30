@@ -237,7 +237,7 @@ export function TrackingClient({ data }: { data: TrackingDataProps }) {
 
         {/* Footer inside Master Container */}
         <footer className="glass-pill rounded-3xl px-4 py-3 text-center text-[11px] text-[#52667D]">
-          <p>Anonim · Jadwal tayang: 12.00, 15.00, dan 19.00 WIB</p>
+          <p>Anonim · Tayang tiap jam sesuai antrean</p>
         </footer>
       </div>
     </div>

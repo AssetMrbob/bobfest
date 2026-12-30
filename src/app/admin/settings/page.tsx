@@ -209,7 +209,7 @@ async function SettingsContent() {
                 Jam tayang (WIB)
               </label>
               <Input
-                defaultValue={settings.publish_times?.join(", ") ?? "12:00, 15:00, 19:00"}
+                defaultValue={"Tiap jam, 24 jam"}
                 disabled
                 className="h-9 text-xs"
               />

@@ -2,7 +2,7 @@
  * Phase 09C & Addendum Comprehensive Acceptance Test Suite
  *
  * Verifies:
- * A. 3 Daily Publication Slots (12:00, 15:00, 19:00 WIB).
+ * A. Hourly Publication Slots (24 hours, WIB).
  * B. Fourth Menfess moves to next available day.
  * C. Queue Estimation Engine (pure scheduling, skips expired and occupied slots).
  * D. Unapproved submissions cannot reserve real publication slots.
@@ -54,114 +54,42 @@ async function runPhase09CTests() {
   }
 
   // =========================================================================
-  // 1. THREE DAILY PUBLICATION SLOTS IN ASIA/JAKARTA (12:00, 15:00, 19:00 WIB)
+  // 1. HOURLY PUBLICATION SLOTS IN ASIA/JAKARTA (24 HOURS)
   // =========================================================================
-  console.log("\n--- 1. 3 DAILY PUBLICATION SLOTS (12:00, 15:00, 19:00 WIB) ---");
+  console.log("\n--- 1. HOURLY PUBLICATION SLOTS (WIB) ---");
   {
-    assert(BUSINESS_RULES.maxDailyFeedPublications === 3, "BUSINESS_RULES specifies max 3 daily feed publications");
-    assert(
-      JSON.stringify(BUSINESS_RULES.scheduledSlotsWIB) === JSON.stringify(["12:00", "15:00", "19:00"]),
-      "BUSINESS_RULES defines slots: 12:00, 15:00, 19:00"
-    );
+    assert(BUSINESS_RULES.maxDailyFeedPublications === 24, "BUSINESS_RULES specifies max 24 daily feed publications");
 
-    // Slot 1: 12:00 WIB (05:00 UTC)
-    const slot1Time = new Date("2026-11-28T05:10:00.000Z"); // 12:10 WIB
-    const eval1 = evaluatePublicationSlot(slot1Time, 30);
-    assert(eval1.isPublicationWindow === true, "12:10 WIB is inside 12:00 publication window");
-    assert(eval1.activeSlotTime === "12:00", "Active slot is 12:00");
-    assert(eval1.minutesIntoWindow === 10, "Minutes into window is 10");
+    for (let hour = 0; hour < 24; hour++) {
+      const slot = `${String(hour).padStart(2, "0")}:00`;
+      const at = (minute: number) => new Date(Date.UTC(2026, 10, 28, hour - 7, minute));
+      const inside = evaluatePublicationSlot(at(10), 30);
+      assert(inside.activeSlotTime === slot && inside.minutesIntoWindow === 10, `${slot} slot is active 10 minutes in`);
+      assert(inside.currentWibDate === "2026-11-28", `${slot} slot belongs to the WIB date`);
+      assert(evaluatePublicationSlot(at(31), 30).activeSlotTime === null, `${slot} slot closes after 30 minutes`);
+    }
 
-    // Slot 2: 15:00 WIB (08:00 UTC)
-    const slot2Time = new Date("2026-11-28T08:15:00.000Z"); // 15:15 WIB
-    const eval2 = evaluatePublicationSlot(slot2Time, 30);
-    assert(eval2.isPublicationWindow === true, "15:15 WIB is inside 15:00 publication window");
-    assert(eval2.activeSlotTime === "15:00", "Active slot is 15:00");
-    assert(eval2.minutesIntoWindow === 15, "Minutes into window is 15");
-
-    // Slot 3: 19:00 WIB (12:00 UTC)
-    const slot3Time = new Date("2026-11-28T12:05:00.000Z"); // 19:05 WIB
-    const eval3 = evaluatePublicationSlot(slot3Time, 30);
-    assert(eval3.isPublicationWindow === true, "19:05 WIB is inside 19:00 publication window");
-    assert(eval3.activeSlotTime === "19:00", "Active slot is 19:00");
-    assert(eval3.minutesIntoWindow === 5, "Minutes into window is 5");
-
-    // Outside windows transitions
-    const after12 = new Date("2026-11-28T06:00:00.000Z"); // 13:00 WIB
-    const evalAfter12 = evaluatePublicationSlot(after12, 30);
-    assert(evalAfter12.isPublicationWindow === false, "13:00 WIB is outside publication window");
-    assert(evalAfter12.nextSlotTime === "15:00", "Next slot after 12:00 is 15:00 WIB");
-
-    const after15 = new Date("2026-11-28T09:00:00.000Z"); // 16:00 WIB
-    const evalAfter15 = evaluatePublicationSlot(after15, 30);
-    assert(evalAfter15.isPublicationWindow === false, "16:00 WIB is outside publication window");
-    assert(evalAfter15.nextSlotTime === "19:00", "Next slot after 15:00 is 19:00 WIB");
-
-    const after19 = new Date("2026-11-28T13:30:00.000Z"); // 20:30 WIB
-    const evalAfter19 = evaluatePublicationSlot(after19, 30);
-    assert(evalAfter19.isPublicationWindow === false, "20:30 WIB is outside publication window");
-    assert(evalAfter19.nextSlotTime === "12:00", "Next slot after 19:00 rolls over to tomorrow 12:00 WIB");
+    const late = evaluatePublicationSlot(new Date("2026-11-28T16:45:00.000Z"), 30); // 23:45 WIB
+    assert(late.nextSlotTime === "00:00" && late.nextSlotDate === "2026-11-29", "After 23:00 the next slot is tomorrow 00:00");
   }
 
   // =========================================================================
-  // 2. QUEUE ESTIMATION ENGINE & DAILY CAPACITY ROLLOVER
+  // 2. QUEUE ESTIMATION ENGINE & ROLLOVER
   // =========================================================================
   console.log("\n--- 2. QUEUE ESTIMATION ENGINE & ROLLOVER LOGIC ---");
   {
-    // Fix current time to 10:00 WIB on 2026-11-28 (03:00 UTC) -> All 3 slots available today
-    const morningWib = new Date("2026-11-28T03:00:00.000Z");
-
-    // Position 0 (1st Menfess) -> 12:00 today
-    const pos0 = calculateQueueSlotSchedule({ queueIndex: 0, nowUtc: morningWib });
-    assert(pos0.slotTime === "12:00", "1st Menfess takes today 12:00 WIB slot");
-    assert(pos0.wibDate === "2026-11-28", "1st Menfess is scheduled today (2026-11-28)");
-
-    // Position 1 (2nd Menfess) -> 15:00 today
-    const pos1 = calculateQueueSlotSchedule({ queueIndex: 1, nowUtc: morningWib });
-    assert(pos1.slotTime === "15:00", "2nd Menfess takes today 15:00 WIB slot");
-    assert(pos1.wibDate === "2026-11-28", "2nd Menfess is scheduled today (2026-11-28)");
-
-    // Position 2 (3rd Menfess) -> 19:00 today
-    const pos2 = calculateQueueSlotSchedule({ queueIndex: 2, nowUtc: morningWib });
-    assert(pos2.slotTime === "19:00", "3rd Menfess takes today 19:00 WIB slot");
-    assert(pos2.wibDate === "2026-11-28", "3rd Menfess is scheduled today (2026-11-28)");
-
-    // Position 3 (4th Menfess) -> Must move to next available day (2026-11-29 12:00 WIB)!
-    const pos3 = calculateQueueSlotSchedule({ queueIndex: 3, nowUtc: morningWib });
-    assert(pos3.wibDate === "2026-11-29", "4th Menfess moves to next available day (2026-11-29)");
-    assert(pos3.slotTime === "12:00", "4th Menfess takes 12:00 WIB on next day");
-
-    // Position 6 (7th Menfess) -> Moves to day after tomorrow (2026-11-30 12:00 WIB)
-    const pos6 = calculateQueueSlotSchedule({ queueIndex: 6, nowUtc: morningWib });
-    assert(pos6.wibDate === "2026-11-30", "7th Menfess moves to 2 days ahead (2026-11-30)");
-    assert(pos6.slotTime === "12:00", "7th Menfess takes 12:00 WIB on that day");
-
-    // Skip occupied slots
-    const occupied = [
-      { wibDate: "2026-11-28", slotTime: "12:00" },
-      { wibDate: "2026-11-28", slotTime: "15:00" },
-    ];
-    const posOccupied0 = calculateQueueSlotSchedule({
-      queueIndex: 0,
-      nowUtc: morningWib,
-      occupiedSlots: occupied,
-    });
+    const nowUtc = new Date("2026-11-28T03:00:00.000Z"); // 10:00 WIB
+    const at = (queueIndex: number, occupiedSlots?: Array<{ wibDate: string; slotTime: string }>) => {
+      const r = calculateQueueSlotSchedule({ queueIndex, nowUtc, occupiedSlots });
+      return `${r.wibDate} ${r.slotTime}`;
+    };
+    assert(at(0) === "2026-11-28 10:00", "1st Menfess takes the current open slot");
+    assert(at(1) === "2026-11-28 11:00", "2nd Menfess takes the next hour");
+    assert(at(13) === "2026-11-28 23:00", "14th Menfess takes the last slot today");
+    assert(at(14) === "2026-11-29 00:00", "15th Menfess rolls over to tomorrow 00:00");
     assert(
-      posOccupied0.wibDate === "2026-11-28" && posOccupied0.slotTime === "19:00",
-      "Queue estimator skips occupied 12:00 & 15:00 slots and assigns available 19:00 slot"
-    );
-
-    // Skip expired slots when current time is afternoon (16:00 WIB / 09:00 UTC)
-    const afternoonWib = new Date("2026-11-28T09:00:00.000Z");
-    const afternoonSlot0 = calculateQueueSlotSchedule({ queueIndex: 0, nowUtc: afternoonWib });
-    assert(
-      afternoonSlot0.wibDate === "2026-11-28" && afternoonSlot0.slotTime === "19:00",
-      "At 16:00 WIB, past slots (12:00, 15:00) are skipped and 19:00 is assigned"
-    );
-
-    const afternoonSlot1 = calculateQueueSlotSchedule({ queueIndex: 1, nowUtc: afternoonWib });
-    assert(
-      afternoonSlot1.wibDate === "2026-11-29" && afternoonSlot1.slotTime === "12:00",
-      "Second afternoon item moves to tomorrow 12:00 WIB"
+      at(0, [{ wibDate: "2026-11-28", slotTime: "10:00" }]) === "2026-11-28 11:00",
+      "Occupied slots are skipped"
     );
   }
 

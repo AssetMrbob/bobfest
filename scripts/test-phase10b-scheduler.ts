@@ -104,15 +104,15 @@ async function main() {
   assert.equal(slot19.isPublicationWindow, true);
   assert.equal(slot19.activeSlotTime, "19:00");
 
-  const outside20 = evaluatePublicationSlot(new Date("2026-12-07T13:00:00.000Z"), 30); // 20:00 WIB
-  assert.equal(outside20.isPublicationWindow, false);
-  assert.equal(outside20.nextSlotDate, "2026-12-08");
-  assert.equal(outside20.nextSlotTime, "12:00");
+  const late = evaluatePublicationSlot(new Date("2026-12-07T16:45:00.000Z"), 30); // 23:45 WIB
+  assert.equal(late.isPublicationWindow, false);
+  assert.equal(late.nextSlotDate, "2026-12-08");
+  assert.equal(late.nextSlotTime, "00:00");
 
   const rollover = evaluatePublicationSlot(new Date("2026-12-07T17:05:00.000Z"), 30); // 00:05 WIB Dec 8
   assert.equal(rollover.currentWibDate, "2026-12-08");
-  assert.equal(rollover.isPublicationWindow, false);
-  console.log("[PASS] Asia/Jakarta 12:00, 15:00, 19:00, catch-up, outside-window, and date rollover verified");
+  assert.equal(rollover.activeSlotTime, "00:00");
+  console.log("[PASS] Asia/Jakarta hourly slots, catch-up, outside-window, and date rollover verified");
 
   // 5. Atomic Slot Reservation & Daily Cap on isolated future date 2099-12-31
   const testDate = "2099-12-31";
@@ -120,7 +120,7 @@ async function main() {
   const createdBatchIds: string[] = [];
 
   try {
-    for (const slotTime of ["12:00", "15:00", "19:00"] as const) {
+    for (const slotTime of ["00:00", "12:00", "15:00", "19:00", "23:00"] as const) {
       const { data: sub, error: subErr } = await supabase
         .from("submissions")
         .insert({
@@ -164,7 +164,7 @@ async function main() {
       p_submission_id: createdSubIds[0],
     });
     assert.equal(dupRes?.success, false, "Duplicate slot reservation must be rejected");
-    console.log("[PASS] Atomic 3-slot/day reservation & duplicate slot protection verified on isolated date 2099-12-31");
+    console.log("[PASS] Atomic hourly slot reservation & duplicate slot protection verified on isolated date 2099-12-31");
   } finally {
     await supabase.from("publication_slots").delete().eq("wib_date", testDate);
     if (createdBatchIds.length > 0) {

@@ -510,7 +510,7 @@ export function SubmissionForm() {
           </Button>
 
           <p className="text-[11px] text-[#52667D] text-center leading-relaxed">
-            Anonim · Jadwal tayang: 12.00, 15.00, dan 19.00 WIB
+            Anonim · Tayang tiap jam sesuai antrean
           </p>
         </form>
       )}

@@ -61,8 +61,8 @@ export const BUSINESS_RULES = {
 
   // Publishing schedule (Asia/Jakarta timezone)
   timezone: "Asia/Jakarta",
-  maxDailyFeedPublications: 3,
-  scheduledSlotsWIB: ["12:00", "15:00", "19:00"],
+  maxDailyFeedPublications: 24,
+  publishIntervalMinutes: 60,
   maxMessagesPerCarousel: 5,
   autoPublishCompanionStory: true,
 

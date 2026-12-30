@@ -1,16 +1,15 @@
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { selectNextEligibleSubmission } from "./queue-selector";
+import { HOURLY_SLOTS } from "./slot-manager";
 
 export interface EstimatedScheduleResult {
   isConfirmed: boolean;
   wibDate: string; // YYYY-MM-DD
-  slotTime: "12:00" | "15:00" | "19:00";
+  slotTime: string;
   formattedScheduleWIB: string;
   queuePosition: number;
   explanation: string;
 }
-
-const DAILY_SLOTS: Array<"12:00" | "15:00" | "19:00"> = ["12:00", "15:00", "19:00"];
 
 const INDONESIAN_MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
@@ -51,7 +50,7 @@ export function formatWibSchedule(wibDateStr: string, slotTime: string, currentW
  * Pure function: Given an index in the future queue and a list of occupied slots,
  * finds the exact calendar date and slot time.
  * Enforces:
- * - Max 3 slots per day (12:00, 15:00, 19:00 WIB).
+ * - One slot per hour, 24 hours a day (WIB).
  * - Skips past slots for today.
  * - Skips already occupied slots.
  * - Rolls over to subsequent days.
@@ -60,7 +59,7 @@ export function calculateQueueSlotSchedule(params: {
   queueIndex: number; // 0-based position
   nowUtc?: Date;
   occupiedSlots?: Array<{ wibDate: string; slotTime: string }>;
-}): { wibDate: string; slotTime: "12:00" | "15:00" | "19:00"; formattedScheduleWIB: string } {
+}): { wibDate: string; slotTime: string; formattedScheduleWIB: string } {
   const now = params.nowUtc || new Date();
   const jakartaOffsetMs = 7 * 60 * 60 * 1000;
   const jakartaTime = new Date(now.getTime() + jakartaOffsetMs);
@@ -83,7 +82,7 @@ export function calculateQueueSlotSchedule(params: {
     const targetDateObj = new Date(jakartaTime.getTime() + dayOffset * 24 * 60 * 60 * 1000);
     const targetDateStr = targetDateObj.toISOString().slice(0, 10);
 
-    for (const slot of DAILY_SLOTS) {
+    for (const slot of HOURLY_SLOTS) {
       const [slotHours, slotMinutes] = slot.split(":").map(Number);
       const slotTotalMinutes = slotHours * 60 + slotMinutes;
 
@@ -113,7 +112,7 @@ export function calculateQueueSlotSchedule(params: {
     dayOffset++;
   }
 
-  // Fallback if queue is exceptionally deep (> 180 entries)
+  // Fallback if queue is exceptionally deep (> 1.440 entries)
   const fallbackDate = new Date(jakartaTime.getTime() + (dayOffset + 1) * 24 * 60 * 60 * 1000);
   const fallbackDateStr = fallbackDate.toISOString().slice(0, 10);
   return {
@@ -165,7 +164,7 @@ export async function estimatePublicationSchedule(
   ]);
 
   const slot = confirmedSlotRes.data;
-  if (slot && (slot.slot_time === "12:00" || slot.slot_time === "15:00" || slot.slot_time === "19:00")) {
+  if (slot) {
     return {
       isConfirmed: true,
       wibDate: slot.wib_date,
