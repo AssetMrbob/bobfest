@@ -141,7 +141,7 @@ export function QueueClient({ initialData }: QueueClientProps) {
             Antrean Tayang
           </h1>
           <p className="text-xs text-[#52667D] mt-0.5">
-            Tayang tiap jam, 24 jam
+            Tayang tiap 30 menit, 24 jam
           </p>
         </div>
         <div className="flex items-center gap-2">

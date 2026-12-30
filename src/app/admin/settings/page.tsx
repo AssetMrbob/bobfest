@@ -209,7 +209,7 @@ async function SettingsContent() {
                 Jam tayang (WIB)
               </label>
               <Input
-                defaultValue={"Tiap jam, 24 jam"}
+                defaultValue="Tiap 30 menit, 24 jam"
                 disabled
                 className="h-9 text-xs"
               />

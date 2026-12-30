@@ -3,6 +3,7 @@ import {
   createSingleImageFeedContainer,
   createCarouselFeedContainer,
   createStoryContainer,
+  getInstagramPublishingQuota,
   publishInstagramContainer,
 } from "@/lib/instagram/instagram-service";
 import {
@@ -13,6 +14,9 @@ import { formatThreadsPayload } from "@/lib/threads/threads-formatter";
 import { prepareThreadsSlideMedia, PreparedThreadsSlideMedia } from "@/lib/threads/threads-media";
 import { getBrandSettings } from "@/lib/brand/brand-service";
 import { resolveInstagramCaption } from "@/lib/instagram/caption-resolver";
+
+// Sisa jatah harian Instagram yang disimpan untuk feed; di bawah ini Story dilewati
+const STORY_QUOTA_RESERVE = 10;
 
 // Helper to generate signed download URL for Meta server ingestion
 async function getSignedMediaUrl(bucket: string, path: string, expiresInSec: number = 3600): Promise<string | null> {
@@ -275,6 +279,9 @@ export async function executeMultiPlatformPublishing(params: {
 
   // Instagram Story (Only after Feed succeeds)
   const existingStory = deliveryMap.get("instagram:story");
+  const storyPending = igStoryEnabled && Boolean(batch.story_asset_path) && existingStory?.status !== "published";
+  const quota = storyPending && igFeedSuccess && !params.dryRun ? await getInstagramPublishingQuota() : null;
+  const storyQuotaLow = quota !== null && quota.total - quota.used <= STORY_QUOTA_RESERVE;
   if (existingStory && existingStory.status === "published") {
     deliveries.push({
       platform: "instagram",
@@ -297,6 +304,18 @@ export async function executeMultiPlatformPublishing(params: {
         status: "published",
         mediaId: "dry_run_story_id",
       });
+    } else if (storyQuotaLow) {
+      const reason = "Story dilewati: jatah harian Instagram hampir habis, sisanya untuk feed.";
+      deliveries.push({ platform: "instagram", publicationType: "story", status: "skipped", error: reason });
+      await adminClient.from("platform_deliveries").upsert({
+        batch_id: batch.id,
+        submission_id: submission.id,
+        platform: "instagram",
+        publication_type: "story",
+        status: "skipped",
+        scheduled_time: new Date().toISOString(),
+        sanitized_error_message: reason,
+      }, { onConflict: "batch_id,platform,publication_type" });
     } else {
       await adminClient.from("platform_deliveries").upsert({
         batch_id: batch.id,

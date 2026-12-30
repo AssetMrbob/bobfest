@@ -2,6 +2,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { DistributedLockManager } from "./distributed-lock";
 import { evaluatePublicationSlot, isSlotTaken, reservePublicationSlot } from "./slot-manager";
 import { selectNextEligibleSubmission } from "./queue-selector";
+import { getInstagramPublishingQuota } from "@/lib/instagram/instagram-service";
 import { executeMultiPlatformPublishing } from "./multi-platform-orchestrator";
 import { generateAndPersistPublicationAssets } from "@/lib/rendering/publication-asset-generator";
 import { performTokenHealthAndRefresh } from "./token-maintenance";
@@ -40,6 +41,7 @@ export interface WorkerExecutionSummary {
     batchCreated: boolean;
     batchId?: string;
     publishingResult?: unknown;
+    instagramQuota?: { used: number; total: number } | null;
   };
   status: "success" | "skipped_disabled" | "locked" | "error";
   message: string;
@@ -52,7 +54,7 @@ export interface WorkerExecutionSummary {
  * Safety & Reliability Rules:
  * 1. Global Deployment Safety Gate & Database Master Automation Gate.
  * 2. Fail closed unless both are enabled (except read-only diagnostic mode).
- * 3. Atomic publication slot reservations (hourly, 24 hours a day WIB).
+ * 3. Atomic publication slot reservations (every 30 minutes, 24 hours a day WIB).
  * 4. Distributed lock to prevent parallel worker collisions.
  * 5. Bounded, resumable steps.
  * 6. Structured heartbeat persistence in `scheduler_health`.
@@ -274,13 +276,13 @@ export async function runBackgroundWorker(
     // Step D: Evaluate Publication Window
     // Only start new Menfess publication if currently in an authorized slot window
     if (!slotEval.isPublicationWindow && !options.forceRunSlot) {
-      summary.message = `Current time is outside publication window (Slots: hourly WIB, Catch-up: ${catchupMinutes}m). Next slot: ${summary.slotEvaluation.nextSlotTime}`;
+      summary.message = `Current time is outside publication window (Slots: every 30 minutes WIB, Catch-up: ${catchupMinutes}m). Next slot: ${summary.slotEvaluation.nextSlotTime}`;
       summary.durationMs = Date.now() - startTime;
       await updateSchedulerHeartbeat(adminClient, summary);
       return summary;
     }
 
-    const currentSlotTime = slotEval.currentHourSlot;
+    const currentSlotTime = slotEval.currentSlot;
 
     // Step E0: Process existing manually reserved batches that are due (status = 'scheduled', scheduled_time <= now)
     const { data: dueReservedBatches } = await adminClient
@@ -329,6 +331,16 @@ export async function runBackgroundWorker(
     // Slot jam ini sudah terpakai: berhenti di sini supaya tidak membuat batch yang langsung dibatalkan
     if (await isSlotTaken(slotEval.currentWibDate, currentSlotTime)) {
       summary.message = `Publication slot ${currentSlotTime} WIB is already used. Next slot: ${summary.slotEvaluation.nextSlotTime}`;
+      summary.durationMs = Date.now() - startTime;
+      await updateSchedulerHeartbeat(adminClient, summary);
+      return summary;
+    }
+
+    // Jatah harian Instagram habis: fess tetap di antrean sampai ada jatah lagi
+    const quota = await getInstagramPublishingQuota();
+    summary.actionsTaken.instagramQuota = quota;
+    if (quota && quota.used >= quota.total) {
+      summary.message = `Instagram daily publishing quota reached (${quota.used}/${quota.total}). Queue is waiting.`;
       summary.durationMs = Date.now() - startTime;
       await updateSchedulerHeartbeat(adminClient, summary);
       return summary;

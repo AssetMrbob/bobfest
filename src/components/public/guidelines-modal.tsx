@@ -50,7 +50,7 @@ export function GuidelinesModal({
           <div>
             <h3 className="font-semibold text-[#182637] mb-1">5. Multi-Platform Publishing</h3>
             <p className="text-[#52667D]">
-              Approved submissions may be published publicly to Instagram (@bob.fess) and Threads (@bob.fess). Published hourly, in queue order.
+              Approved submissions may be published publicly to Instagram (@bob.fess) and Threads (@bob.fess). Published every 30 minutes, in queue order.
             </p>
           </div>
         </div>

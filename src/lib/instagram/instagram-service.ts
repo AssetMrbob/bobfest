@@ -38,6 +38,26 @@ export interface PublishResult {
 }
 
 /**
+ * Reads how many posts the account has published through the API in the last 24 hours,
+ * and the limit that Instagram applies. Returns null when it cannot be read.
+ */
+export async function getInstagramPublishingQuota(): Promise<{ used: number; total: number } | null> {
+  const credentials = await getActivePlatformToken("instagram");
+  if (!credentials) return null;
+
+  const url = `${INSTAGRAM_GRAPH_HOST}/${getInstagramGraphVersion()}/${credentials.accountId}/content_publishing_limit?fields=quota_usage,config&access_token=${encodeURIComponent(credentials.token)}`;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    const row = (await res.json())?.data?.[0];
+    const used = row?.quota_usage;
+    const total = row?.config?.quota_total;
+    return res.ok && typeof used === "number" && typeof total === "number" ? { used, total } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Synchronizes the verified username when the account ID matches but username changed.
  */
 export async function syncInstagramUsername(newUsername: string): Promise<boolean> {

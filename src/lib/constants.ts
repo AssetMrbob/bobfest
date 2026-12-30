@@ -61,8 +61,8 @@ export const BUSINESS_RULES = {
 
   // Publishing schedule (Asia/Jakarta timezone)
   timezone: "Asia/Jakarta",
-  maxDailyFeedPublications: 24,
-  publishIntervalMinutes: 60,
+  maxDailyFeedPublications: 48,
+  publishIntervalMinutes: 30,
   maxMessagesPerCarousel: 5,
   autoPublishCompanionStory: true,
 

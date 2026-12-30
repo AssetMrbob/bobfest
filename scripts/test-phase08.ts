@@ -3,7 +3,7 @@
  * Automated Publishing, Scheduler & Background Workers
  *
  * Verifies:
- * 1. Timezone & Slot calculations (Asia/Jakarta, hourly WIB, catch-up window).
+ * 1. Timezone & Slot calculations (Asia/Jakarta, every 30 minutes WIB, catch-up window).
  * 2. Distributed Locking (Mutual exclusion, lease expiration, fencing token).
  * 3. Atomic Publication Slot Reservation (1 batch per slot, max 2 batches per day).
  * 4. Automatic Queue Selection (Approved only, excludes test posts, deterministic ordering).
@@ -45,11 +45,11 @@ async function runTests() {
     assert(eval12.activeSlotTime === "12:00", "12:15 WIB active slot is 12:00");
     assert(eval12.minutesIntoWindow === 15, "12:15 WIB minutes into window is 15");
 
-    // Case B: 12:35 WIB (05:35 UTC) -> Outside 30m catch-up window -> Next is 13:00 WIB
+    // Case B: 12:35 WIB (05:35 UTC) -> Inside 12:30 slot -> Next is 13:00 WIB
     const time12_35Wib = new Date("2026-11-28T05:35:00.000Z");
     const evalMissed = evaluatePublicationSlot(time12_35Wib, 30);
-    assert(evalMissed.isPublicationWindow === false, "12:35 WIB is recognized as outside catch-up window");
-    assert(evalMissed.nextSlotTime === "13:00", "Next slot after missed 12:00 is 13:00 WIB");
+    assert(evalMissed.activeSlotTime === "12:30", "12:35 WIB active slot is 12:30");
+    assert(evalMissed.nextSlotTime === "13:00", "Next slot after 12:30 is 13:00 WIB");
 
     // Case C: 15:10 WIB (08:10 UTC) -> Inside 15:00 slot window
     const time15_10Wib = new Date("2026-11-28T08:10:00.000Z");
@@ -63,11 +63,11 @@ async function runTests() {
     assert(eval19.isPublicationWindow === true, "19:05 WIB is recognized as inside publication window");
     assert(eval19.activeSlotTime === "19:00", "19:05 WIB active slot is 19:00");
 
-    // Case E: 23:45 WIB (16:45 UTC) -> Outside window, next slot is tomorrow 00:00 WIB
+    // Case E: 23:45 WIB (16:45 UTC) -> Inside 23:30 slot, next slot is tomorrow 00:00 WIB
     const time23_45Wib = new Date("2026-11-28T16:45:00.000Z");
     const evalTomorrow = evaluatePublicationSlot(time23_45Wib, 30);
-    assert(evalTomorrow.isPublicationWindow === false, "23:45 WIB is outside publication window");
-    assert(evalTomorrow.nextSlotTime === "00:00", "Next slot after 23:00 is tomorrow 00:00");
+    assert(evalTomorrow.activeSlotTime === "23:30", "23:45 WIB active slot is 23:30");
+    assert(evalTomorrow.nextSlotTime === "00:00", "Next slot after 23:30 is tomorrow 00:00");
   }
 
   // 2. Distributed Locking & Mutual Exclusion Simulation

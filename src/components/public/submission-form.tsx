@@ -510,7 +510,7 @@ export function SubmissionForm() {
           </Button>
 
           <p className="text-[11px] text-[#52667D] text-center leading-relaxed">
-            Anonim · Tayang tiap jam sesuai antrean
+            Anonim · Tayang tiap 30 menit sesuai antrean
           </p>
         </form>
       )}
