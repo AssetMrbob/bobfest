@@ -709,6 +709,17 @@ export async function executeMultiPlatformPublishing(params: {
   const hasSuccess = deliveries.some((d) => d.status === "published");
   const overallStatus = !hasFailures ? "completed" : hasSuccess ? "partial" : "failed";
 
+  // Tayang di feed = "Sudah tayang". Keputusan admin yang lain (misalnya ditolak) tidak ditimpa.
+  if (igFeedSuccess && !params.dryRun) {
+    const now = new Date().toISOString();
+    const { error: statusErr } = await adminClient
+      .from("submissions")
+      .update({ status: "published", published_at: now, updated_at: now })
+      .eq("id", submission.id)
+      .in("status", ["approved", "queued", "publishing"]);
+    if (statusErr) console.error("[Publishing] Failed to mark submission as published:", statusErr.message);
+  }
+
   return {
     batchId: batch.id,
     submissionId: submission.id,
