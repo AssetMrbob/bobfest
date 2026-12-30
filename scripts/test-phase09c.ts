@@ -2,7 +2,7 @@
  * Phase 09C & Addendum Comprehensive Acceptance Test Suite
  *
  * Verifies:
- * A. 30-Minute Publication Slots (24 hours, WIB).
+ * A. Hourly Publication Slots (24 hours, WIB).
  * B. Fourth Menfess moves to next available day.
  * C. Queue Estimation Engine (pure scheduling, skips expired and occupied slots).
  * D. Unapproved submissions cannot reserve real publication slots.
@@ -54,23 +54,23 @@ async function runPhase09CTests() {
   }
 
   // =========================================================================
-  // 1. 30-MINUTE PUBLICATION SLOTS IN ASIA/JAKARTA (24 HOURS)
+  // 1. HOURLY PUBLICATION SLOTS IN ASIA/JAKARTA (24 HOURS)
   // =========================================================================
-  console.log("\n--- 1. 30-MINUTE PUBLICATION SLOTS (WIB) ---");
+  console.log("\n--- 1. HOURLY PUBLICATION SLOTS (WIB) ---");
   {
-    assert(BUSINESS_RULES.maxDailyFeedPublications === 48, "BUSINESS_RULES specifies max 48 daily feed publications");
+    assert(BUSINESS_RULES.maxDailyFeedPublications === 24, "BUSINESS_RULES specifies max 24 daily feed publications");
 
-    for (let i = 0; i < 48; i++) {
-      const slot = `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`;
-      const at = (minute: number) => new Date(Date.UTC(2026, 10, 28, -7, i * 30 + minute));
-      const start = evaluatePublicationSlot(at(0), 30);
-      const end = evaluatePublicationSlot(at(29), 30);
-      assert(start.activeSlotTime === slot && end.activeSlotTime === slot, `${slot} slot is open for its full 30 minutes`);
-      assert(start.currentWibDate === "2026-11-28", `${slot} slot belongs to the WIB date`);
+    for (let hour = 0; hour < 24; hour++) {
+      const slot = `${String(hour).padStart(2, "0")}:00`;
+      const at = (minute: number) => new Date(Date.UTC(2026, 10, 28, hour - 7, minute));
+      const inside = evaluatePublicationSlot(at(10), 30);
+      assert(inside.activeSlotTime === slot && inside.minutesIntoWindow === 10, `${slot} slot is active 10 minutes in`);
+      assert(inside.currentWibDate === "2026-11-28", `${slot} slot belongs to the WIB date`);
+      assert(evaluatePublicationSlot(at(31), 30).activeSlotTime === null, `${slot} slot closes after 30 minutes`);
     }
 
     const late = evaluatePublicationSlot(new Date("2026-11-28T16:45:00.000Z"), 30); // 23:45 WIB
-    assert(late.nextSlotTime === "00:00" && late.nextSlotDate === "2026-11-29", "After 23:30 the next slot is tomorrow 00:00");
+    assert(late.nextSlotTime === "00:00" && late.nextSlotDate === "2026-11-29", "After 23:00 the next slot is tomorrow 00:00");
   }
 
   // =========================================================================
@@ -84,11 +84,11 @@ async function runPhase09CTests() {
       return `${r.wibDate} ${r.slotTime}`;
     };
     assert(at(0) === "2026-11-28 10:00", "1st Menfess takes the current open slot");
-    assert(at(1) === "2026-11-28 10:30", "2nd Menfess takes the next slot");
-    assert(at(27) === "2026-11-28 23:30", "28th Menfess takes the last slot today");
-    assert(at(28) === "2026-11-29 00:00", "29th Menfess rolls over to tomorrow 00:00");
+    assert(at(1) === "2026-11-28 11:00", "2nd Menfess takes the next hour");
+    assert(at(13) === "2026-11-28 23:00", "14th Menfess takes the last slot today");
+    assert(at(14) === "2026-11-29 00:00", "15th Menfess rolls over to tomorrow 00:00");
     assert(
-      at(0, [{ wibDate: "2026-11-28", slotTime: "10:00" }]) === "2026-11-28 10:30",
+      at(0, [{ wibDate: "2026-11-28", slotTime: "10:00" }]) === "2026-11-28 11:00",
       "Occupied slots are skipped"
     );
   }

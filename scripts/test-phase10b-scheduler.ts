@@ -89,12 +89,12 @@ async function main() {
   assert.equal(slot12.isPublicationWindow, true);
   assert.equal(slot12.activeSlotTime, "12:00");
 
-  const slot12Catchup = evaluatePublicationSlot(new Date("2026-12-07T05:29:00.000Z"), 30); // 12:29 WIB
+  const slot12Catchup = evaluatePublicationSlot(new Date("2026-12-07T05:30:00.000Z"), 30); // 12:30 WIB
   assert.equal(slot12Catchup.isPublicationWindow, true);
   assert.equal(slot12Catchup.activeSlotTime, "12:00");
 
-  const slot1230 = evaluatePublicationSlot(new Date("2026-12-07T05:31:00.000Z"), 30); // 12:31 WIB
-  assert.equal(slot1230.activeSlotTime, "12:30");
+  const slot12Expired = evaluatePublicationSlot(new Date("2026-12-07T05:31:00.000Z"), 30); // 12:31 WIB
+  assert.equal(slot12Expired.isPublicationWindow, false);
 
   const slot15 = evaluatePublicationSlot(new Date("2026-12-07T08:00:00.000Z"), 30); // 15:00 WIB
   assert.equal(slot15.isPublicationWindow, true);
@@ -105,14 +105,14 @@ async function main() {
   assert.equal(slot19.activeSlotTime, "19:00");
 
   const late = evaluatePublicationSlot(new Date("2026-12-07T16:45:00.000Z"), 30); // 23:45 WIB
-  assert.equal(late.activeSlotTime, "23:30");
+  assert.equal(late.isPublicationWindow, false);
   assert.equal(late.nextSlotDate, "2026-12-08");
   assert.equal(late.nextSlotTime, "00:00");
 
   const rollover = evaluatePublicationSlot(new Date("2026-12-07T17:05:00.000Z"), 30); // 00:05 WIB Dec 8
   assert.equal(rollover.currentWibDate, "2026-12-08");
   assert.equal(rollover.activeSlotTime, "00:00");
-  console.log("[PASS] Asia/Jakarta 30-minute slots, catch-up, and date rollover verified");
+  console.log("[PASS] Asia/Jakarta hourly slots, catch-up, outside-window, and date rollover verified");
 
   // 5. Atomic Slot Reservation & Daily Cap on isolated future date 2099-12-31
   const testDate = "2099-12-31";
@@ -120,7 +120,7 @@ async function main() {
   const createdBatchIds: string[] = [];
 
   try {
-    for (const slotTime of ["00:00", "12:00", "15:00", "19:00", "23:30"] as const) {
+    for (const slotTime of ["00:00", "12:00", "15:00", "19:00", "23:00"] as const) {
       const { data: sub, error: subErr } = await supabase
         .from("submissions")
         .insert({
@@ -164,7 +164,7 @@ async function main() {
       p_submission_id: createdSubIds[0],
     });
     assert.equal(dupRes?.success, false, "Duplicate slot reservation must be rejected");
-    console.log("[PASS] Atomic 30-minute slot reservation & duplicate slot protection verified on isolated date 2099-12-31");
+    console.log("[PASS] Atomic hourly slot reservation & duplicate slot protection verified on isolated date 2099-12-31");
   } finally {
     await supabase.from("publication_slots").delete().eq("wib_date", testDate);
     if (createdBatchIds.length > 0) {

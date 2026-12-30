@@ -14,7 +14,7 @@ import { getAiQuotaUsage, processSubmissionModeration, runPendingModerationWorke
 import { normalizeModerationMode } from "@/lib/gemini/types";
 import { isReviewEmailConfigured, sendTestReviewEmail } from "@/lib/notifications/review-email";
 import { humanizeNote } from "@/lib/gemini/human-note";
-import { evaluatePublicationSlot, PUBLICATION_SLOTS, reservePublicationSlot } from "@/lib/publishing/slot-manager";
+import { evaluatePublicationSlot, HOURLY_SLOTS, reservePublicationSlot } from "@/lib/publishing/slot-manager";
 import { selectNextEligibleSubmission } from "@/lib/publishing/queue-selector";
 import { calculateQueueSlotSchedule } from "@/lib/publishing/queue-estimator";
 import { generateAndPersistPublicationAssets } from "@/lib/rendering/publication-asset-generator";
@@ -554,8 +554,8 @@ export async function getAppSettings() {
       serviceUnavailable: true,
       accept_submissions: true,
       auto_publish_enabled: false,
-      max_daily_feed_posts: PUBLICATION_SLOTS.length,
-      publish_times: [...PUBLICATION_SLOTS],
+      max_daily_feed_posts: HOURLY_SLOTS.length,
+      publish_times: [...HOURLY_SLOTS],
       timezone: "Asia/Jakarta",
       auto_story_enabled: true,
       max_carousel_slides: 5,
@@ -957,7 +957,7 @@ export async function createPublicationBatch(scheduledTime: string, submissionId
     return { error: "Fess ini sudah punya jadwal tayang." };
   }
 
-  // 2. Atomic Daily Limit Enforcement: Maximum one publication per slot
+  // 2. Atomic Daily Limit Enforcement: Maximum one publication per hour
   const targetDate = new Date(scheduledTime);
   const dayStart = new Date(targetDate);
   dayStart.setHours(0, 0, 0, 0);
@@ -975,8 +975,8 @@ export async function createPublicationBatch(scheduledTime: string, submissionId
     return { error: "Jadwal hari ini gagal dicek. Coba lagi." };
   }
 
-  if (dailyCount !== null && dailyCount >= PUBLICATION_SLOTS.length) {
-    return { error: `Jadwal hari ini sudah penuh. Maksimal ${PUBLICATION_SLOTS.length} fess per hari.` };
+  if (dailyCount !== null && dailyCount >= HOURLY_SLOTS.length) {
+    return { error: `Jadwal hari ini sudah penuh. Maksimal ${HOURLY_SLOTS.length} fess per hari.` };
   }
 
   // Create batch linked 1:1 to submission
@@ -995,7 +995,7 @@ export async function createPublicationBatch(scheduledTime: string, submissionId
   // 3. Atomically reserve slot using evaluatePublicationSlot & reservePublicationSlot
   const scheduledDate = new Date(scheduledTime);
   const evalSlot = evaluatePublicationSlot(scheduledDate);
-  const slotTime = evalSlot.currentSlot;
+  const slotTime = evalSlot.currentHourSlot;
 
   const slotRes = await reservePublicationSlot({
     wibDate: evalSlot.currentWibDate,

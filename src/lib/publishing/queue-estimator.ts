@@ -1,6 +1,6 @@
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { selectNextEligibleSubmission } from "./queue-selector";
-import { PUBLICATION_SLOTS } from "./slot-manager";
+import { HOURLY_SLOTS } from "./slot-manager";
 
 export interface EstimatedScheduleResult {
   isConfirmed: boolean;
@@ -50,7 +50,7 @@ export function formatWibSchedule(wibDateStr: string, slotTime: string, currentW
  * Pure function: Given an index in the future queue and a list of occupied slots,
  * finds the exact calendar date and slot time.
  * Enforces:
- * - One slot every 30 minutes, 24 hours a day (WIB).
+ * - One slot per hour, 24 hours a day (WIB).
  * - Skips past slots for today.
  * - Skips already occupied slots.
  * - Rolls over to subsequent days.
@@ -82,7 +82,7 @@ export function calculateQueueSlotSchedule(params: {
     const targetDateObj = new Date(jakartaTime.getTime() + dayOffset * 24 * 60 * 60 * 1000);
     const targetDateStr = targetDateObj.toISOString().slice(0, 10);
 
-    for (const slot of PUBLICATION_SLOTS) {
+    for (const slot of HOURLY_SLOTS) {
       const [slotHours, slotMinutes] = slot.split(":").map(Number);
       const slotTotalMinutes = slotHours * 60 + slotMinutes;
 
@@ -112,7 +112,7 @@ export function calculateQueueSlotSchedule(params: {
     dayOffset++;
   }
 
-  // Fallback if queue is exceptionally deep (> 2.880 entries)
+  // Fallback if queue is exceptionally deep (> 1.440 entries)
   const fallbackDate = new Date(jakartaTime.getTime() + (dayOffset + 1) * 24 * 60 * 60 * 1000);
   const fallbackDateStr = fallbackDate.toISOString().slice(0, 10);
   return {

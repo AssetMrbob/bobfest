@@ -3,32 +3,23 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 export interface SlotEvaluation {
   isPublicationWindow: boolean;
   currentWibDate: string; // YYYY-MM-DD
-  currentSlot: string; // HH:MM
+  currentHourSlot: string; // HH:00
   activeSlotTime: string | null;
   minutesIntoWindow: number;
   nextSlotTime: string;
   nextSlotDate: string;
 }
 
-export const SLOT_INTERVAL_MINUTES = 30;
-
-/** Satu slot tiap 30 menit, 24 jam: "00:00", "00:30", ... "23:30" WIB. */
-export const PUBLICATION_SLOTS: readonly string[] = Array.from(
-  { length: (24 * 60) / SLOT_INTERVAL_MINUTES },
-  (_, i) => {
-    const total = i * SLOT_INTERVAL_MINUTES;
-    return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
-  }
+/** Satu slot tiap jam, 24 jam: "00:00" sampai "23:00" WIB. */
+export const HOURLY_SLOTS: readonly string[] = Array.from(
+  { length: 24 },
+  (_, hour) => `${String(hour).padStart(2, "0")}:00`
 );
-
-function slotIndexAt(jakartaTime: Date): number {
-  return Math.floor((jakartaTime.getUTCHours() * 60 + jakartaTime.getUTCMinutes()) / SLOT_INTERVAL_MINUTES);
-}
 
 /**
  * Calculates current Asia/Jakarta time and slot eligibility.
- * Slots: every 30 minutes, 24 hours a day.
- * With a catch-up window of 30 minutes or more, a slot stays open until the next one starts.
+ * Slots: every hour on the hour, 24 hours a day.
+ * Catch-up window: default 30 minutes.
  */
 export function evaluatePublicationSlot(
   nowUtc: Date = new Date(),
@@ -36,25 +27,25 @@ export function evaluatePublicationSlot(
 ): SlotEvaluation {
   // Convert UTC to Asia/Jakarta (UTC + 7)
   const jakartaTime = new Date(nowUtc.getTime() + 7 * 60 * 60 * 1000);
-  const nextSlot = new Date(jakartaTime.getTime() + SLOT_INTERVAL_MINUTES * 60 * 1000);
+  const nextHour = new Date(jakartaTime.getTime() + 60 * 60 * 1000);
 
-  const minutes = jakartaTime.getUTCMinutes() % SLOT_INTERVAL_MINUTES;
+  const minutes = jakartaTime.getUTCMinutes();
   const isPublicationWindow = minutes <= catchupWindowMinutes;
-  const currentSlot = PUBLICATION_SLOTS[slotIndexAt(jakartaTime)];
+  const currentHourSlot = HOURLY_SLOTS[jakartaTime.getUTCHours()];
 
   return {
     isPublicationWindow,
     currentWibDate: jakartaTime.toISOString().slice(0, 10),
-    currentSlot,
-    activeSlotTime: isPublicationWindow ? currentSlot : null,
+    currentHourSlot,
+    activeSlotTime: isPublicationWindow ? currentHourSlot : null,
     minutesIntoWindow: isPublicationWindow ? minutes : 0,
-    nextSlotTime: PUBLICATION_SLOTS[slotIndexAt(nextSlot)],
-    nextSlotDate: nextSlot.toISOString().slice(0, 10),
+    nextSlotTime: HOURLY_SLOTS[nextHour.getUTCHours()],
+    nextSlotDate: nextHour.toISOString().slice(0, 10),
   };
 }
 
 /**
- * Whether a slot already has an active reservation.
+ * Whether an hourly slot already has an active reservation.
  * On a query error this returns false; the atomic reservation still guards the slot.
  */
 export async function isSlotTaken(wibDate: string, slotTime: string): Promise<boolean> {
@@ -71,8 +62,8 @@ export async function isSlotTaken(wibDate: string, slotTime: string): Promise<bo
 /**
  * Atomically reserves a publication slot for a batch and submission.
  * Enforces:
- * 1. Exactly 1 batch per 30-minute WIB slot.
- * 2. Maximum 48 publication batches per WIB calendar day.
+ * 1. Exactly 1 batch per hourly WIB slot.
+ * 2. Maximum 24 publication batches per WIB calendar day.
  * 3. A submission can only be reserved in one slot.
  */
 export async function reservePublicationSlot(params: {
